@@ -91,6 +91,20 @@ def test_failed_channel_does_not_break_run(config, store, no_channels, monkeypat
     result = run(config, store, Boom())
     assert result.channels == {"discord": "failed (RuntimeError)"}  # secret URL never echoed
     assert result.new > 0
+    assert not any(r["notified"] for r in store.query())  # retried on the next run
+
+
+def test_backlog_is_sent_once_a_channel_is_configured(config, store, no_channels, monkeypatch):
+    first = run(config, store, FakeHttp())  # e.g. the first GitHub Actions run, before adding a webhook
+    assert first.channels == {} and not any(r["notified"] for r in store.query())
+
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://discord.test/webhook")
+    http = FakeHttp()
+    second = run(config, store, http)
+    assert second.new == 0  # nothing new on the boards...
+    [(url, kwargs)] = [p for p in http.posts if "discord" in p[0]]
+    assert f"{first.matched} new job matches" in kwargs["json"]["content"]  # ...but you still get them
+    assert all(r["notified"] for r in store.query())
 
 
 def test_store_status_and_prefix_lookup(config, store, http, no_channels):

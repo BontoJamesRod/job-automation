@@ -48,20 +48,23 @@ def run(config: dict, store: Store, http: Http | None = None, *, send: bool = Tr
     new_jobs = store.upsert(kept, now=started)
     result.new = len(new_jobs)
 
-    # Digest: best new jobs first, capped so a first run (or a big day) doesn't flood you.
+    # Digest: every open job you haven't been sent yet, best first, capped so a first run (or a big day)
+    # doesn't flood you. Jobs only count as sent once a channel actually delivered the digest, so
+    # setting up notifications later still gets you the backlog, and a failed send is retried next run.
     notify_cfg = config.get("notify") or {}
-    min_score = float(notify_cfg.get("min_score") or 0)
-    candidates = [j for j in new_jobs if j.score >= min_score]
-    candidates.sort(key=lambda j: j.score, reverse=True)
-    top = [store.get(j.id) for j in candidates[: int(notify_cfg.get("max_jobs", 25))]]
+    keep_days = float((config.get("report") or {}).get("keep_days", 3))
+    pending = store.query(notified=False, seen_within_days=keep_days)
+    candidates = [r for r in pending if r["score"] >= float(notify_cfg.get("min_score") or 0)]
+    top = candidates[: int(notify_cfg.get("max_jobs", 25))]
     if send and top:
-        result.channels = notify(top, len(candidates), http, dashboard=dashboard_url())
-        if not configured_channels():
+        if configured_channels():
+            result.channels = notify(top, len(candidates), http, dashboard=dashboard_url())
+            if any(v == "ok" for v in result.channels.values()):
+                # Mark the whole backlog so older jobs never resurface in later digests.
+                store.mark_notified([r["id"] for r in pending])
+                result.notified = len(top)
+        else:
             log.info("No notification channel configured - new jobs are on the dashboard / `jobpilot list`.")
-    if send:
-        # Mark the whole batch as seen so old jobs never resurface in later digests.
-        store.mark_notified([j.id for j in new_jobs])
-        result.notified = len(top) if any(v == "ok" for v in result.channels.values()) else 0
 
     report_cfg = config.get("report") or {}
     rows = store.query(seen_within_days=float(report_cfg.get("keep_days", 3)))

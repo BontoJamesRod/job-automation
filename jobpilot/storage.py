@@ -162,9 +162,13 @@ class Store:
         min_score: float | None = None,
         seen_within_days: float | None = None,
         new_within_days: float | None = None,
+        notified: bool | None = None,
         limit: int | None = None,
     ) -> list[dict]:
         sql, args = "SELECT * FROM jobs WHERE 1=1", []
+        if notified is not None:
+            sql += " AND notified = ?"
+            args.append(int(notified))
         if status:
             statuses = [status] if isinstance(status, str) else list(status)
             sql += f" AND status IN ({','.join('?' * len(statuses))})"
