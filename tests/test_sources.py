@@ -176,3 +176,13 @@ def test_describe_error_is_short():
         describe_error(requests.ConnectionError("long proxy text"))
         == "could not connect (network, DNS or proxy)"
     )
+
+
+def test_describe_error_explains_429_refusals():
+    import requests
+
+    blocked = requests.exceptions.RetryError(
+        "Max retries exceeded (Caused by ResponseError('too many 429 error responses'))"
+    )
+    assert describe_error(blocked).startswith("HTTP 429 - the site is refusing")
+    assert describe_error(requests.exceptions.RetryError("500")) == "gave up after repeated server errors"
