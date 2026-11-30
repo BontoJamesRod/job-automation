@@ -4,12 +4,13 @@ from __future__ import annotations
 
 
 def entries(value, key: str = "token") -> list[dict]:
-    """Accept `[a, b]`, `{a: Name, b: Name}` or `[{token: a, name: Name}]` and return a list of dicts."""
+    """Accept `[a, b]`, `{a: Name}`, `{a: {name: Name, region: eu}}` or `[{token: a, name: Name}]`."""
     if not value:
         return []
     if isinstance(value, dict):
         return [
-            {key: k, "name": v if isinstance(v, str) else (v or {}).get("name", "")} for k, v in value.items()
+            {"name": v or "", key: k} if not isinstance(v, dict) else {"name": "", **v, key: k}
+            for k, v in value.items()
         ]
     out = []
     for item in value:

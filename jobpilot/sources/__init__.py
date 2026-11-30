@@ -97,7 +97,9 @@ def describe_error(exc: Exception) -> str:
     """One readable line per failure (full tracebacks are available with -v)."""
     if isinstance(exc, requests.HTTPError) and exc.response is not None:
         code = exc.response.status_code
-        hint = " - board/company not found, check the token in config.yaml" if code == 404 else ""
+        hint = (
+            " - board/company not found, check the token (and region) in config.yaml" if code == 404 else ""
+        )
         return f"HTTP {code}{hint}"
     if isinstance(exc, requests.exceptions.RetryError):
         if "429" in str(exc):

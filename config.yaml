@@ -149,7 +149,8 @@ sources:
   # Company job boards, read directly (full descriptions, posted within minutes).
   # Find the token in a careers URL:
   #   job-boards.greenhouse.io/<token>   jobs.lever.co/<company>   jobs.ashbyhq.com/<board>
-  # Format: `token: Display Name`. Chosen from companies posting hardware/embedded/software
+  # Format: `token: Display Name`, or `token: { name: Display Name, region: eu }` for
+  # job-boards.eu.greenhouse.io / jobs.eu.lever.co companies. Chosen from companies posting hardware/embedded/software
   # internships right now; add or remove freely.
   greenhouse:
     enabled: true
@@ -172,11 +173,11 @@ sources:
   lever:
     enabled: true
     companies:
-      cirrus: Cirrus Logic                    # chips / audio
+      cirrus: { name: Cirrus Logic, region: eu }     # chips / audio (jobs.eu.lever.co)
       CesiumAstro: CesiumAstro                # space hardware
       zoox: Zoox                              # self-driving
       tri: Toyota Research Institute
-      quantinuum: Quantinuum
+      quantinuum: { name: Quantinuum, region: eu }   # quantum computers (jobs.eu.lever.co)
       palantir: Palantir
   ashby:
     enabled: true

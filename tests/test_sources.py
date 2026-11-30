@@ -186,3 +186,24 @@ def test_describe_error_explains_429_refusals():
     )
     assert describe_error(blocked).startswith("HTTP 429 - the site is refusing")
     assert describe_error(requests.exceptions.RetryError("500")) == "gave up after repeated server errors"
+
+
+def test_entries_accept_every_config_shape():
+    from jobpilot.sources.common import entries
+
+    assert entries(["a"]) == [{"token": "a", "name": ""}]
+    assert entries({"a": "A"}) == [{"name": "A", "token": "a"}]
+    assert entries({"c": {"name": "C", "region": "eu"}}, key="company") == [
+        {"name": "C", "region": "eu", "company": "c"}
+    ]
+    assert entries({"d": None}) == [{"name": "", "token": "d"}]
+
+
+def test_lever_eu_region(http):
+    from jobpilot.sources.common import entries
+
+    http.routes["api.eu.lever.co"] = http.routes["api.lever.co"]
+    [entry] = entries({"cirrus": {"name": "Cirrus Logic", "region": "eu"}}, key="company")
+    [job] = lever.fetch_company(entry, http)
+    assert http.gets[0][0] == "https://api.eu.lever.co/v0/postings/cirrus"
+    assert job.company == "Cirrus Logic"

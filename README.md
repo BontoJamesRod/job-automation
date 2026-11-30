@@ -128,7 +128,7 @@ Find the company's careers page and look at the URL of a job:
 | URL looks like | Add to `config.yaml` |
 |---|---|
 | `job-boards.greenhouse.io/`**`stripe`**`/jobs/…` | `greenhouse.boards: { stripe: Stripe }` (use `region: eu` for `job-boards.eu.greenhouse.io`) |
-| `jobs.lever.co/`**`palantir`**`/…` | `lever.companies: { palantir: Palantir }` |
+| `jobs.lever.co/`**`palantir`**`/…` | `lever.companies: { palantir: Palantir }` (for `jobs.eu.lever.co`: `cirrus: { name: Cirrus Logic, region: eu }`) |
 | `jobs.ashbyhq.com/`**`ramp`**`/…` | `ashby.boards: { ramp: Ramp }` |
 | **`nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite`**`/job/…` | `workday.sites: [{ url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite", name: NVIDIA }]` |
 
