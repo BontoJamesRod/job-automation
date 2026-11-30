@@ -143,3 +143,36 @@ def test_chunking_respects_limits():
     lines = [f"line {i} " + "x" * 90 for i in range(100)]
     chunks = notify_mod._chunks(lines, 1900)
     assert all(len(c) <= 1900 for c in chunks) and sum(c.count("line ") for c in chunks) == 100
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """Each run starts a minute later, as real runs (hours apart) would."""
+    from datetime import timedelta
+
+    import jobpilot.pipeline as pipeline
+    from jobpilot.util import utcnow
+
+    ticks = iter(range(1, 1000))
+    monkeypatch.setattr(pipeline, "utcnow", lambda: utcnow() + timedelta(minutes=next(ticks)))
+
+
+def test_jobs_that_stop_matching_drop_out(config, store, no_channels, clock):
+    run(config, store, FakeHttp())
+    assert "Data Science Intern" in {r["title"] for r in store.open_jobs(3)}
+
+    config["search"]["exclude_title"] = ["senior", "data"]  # you change config.yaml
+    run(config, store, FakeHttp())
+    titles = {r["title"] for r in store.open_jobs(3)}
+    assert "Data Science Intern" not in titles
+    assert "Software Engineering Intern, Summer 2027" in titles
+    html = open(f"{config['report']['output_dir']}/index.html", encoding="utf-8").read()
+    assert "Data Science Intern" not in html
+
+
+def test_jobs_from_a_failed_source_stay_visible(config, store, no_channels, clock):
+    run(config, store, FakeHttp())
+    routes = dict(FakeHttp().routes)
+    del routes["api.lever.co"]  # Lever is down for this run
+    run(config, store, FakeHttp(routes))
+    assert "Data Science Intern" in {r["title"] for r in store.open_jobs(3)}

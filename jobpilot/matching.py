@@ -51,6 +51,7 @@ class Matcher:
         self.cfg = search
         self.now = now or utcnow()
         self.title_keywords = compile_keywords(search.get("title_keywords"))
+        self.field_keywords = compile_keywords(search.get("field_keywords"))
         self.exclude_title = compile_keywords(search.get("exclude_title"))
         self.exclude_keywords = compile_keywords(search.get("exclude_keywords"))
         self.skills = compile_keywords(search.get("skills"))
@@ -77,6 +78,8 @@ class Matcher:
             return "missing title/url"
         if self.title_keywords and not first_match(self.title_keywords, job.title):
             return "title"
+        if self.field_keywords and not first_match(self.field_keywords, job.title):
+            return "field"
         if hit := first_match(self.exclude_title, job.title):
             return f"title excludes '{hit}'"
         if norm(job.company) in self.exclude_companies:

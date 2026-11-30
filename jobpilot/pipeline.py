@@ -48,12 +48,13 @@ def run(config: dict, store: Store, http: Http | None = None, *, send: bool = Tr
     new_jobs = store.upsert(kept, now=started)
     result.new = len(new_jobs)
 
-    # Digest: every open job you haven't been sent yet, best first, capped so a first run (or a big day)
-    # doesn't flood you. Jobs only count as sent once a channel actually delivered the digest, so
+    # Digest: every job matched in this run that you haven't been sent yet, best first, capped so a first
+    # run (or a big day) doesn't flood you. Jobs only count as sent once a channel actually delivered the digest, so
     # setting up notifications later still gets you the backlog, and a failed send is retried next run.
     notify_cfg = config.get("notify") or {}
     keep_days = float((config.get("report") or {}).get("keep_days", 3))
-    pending = store.query(notified=False, seen_within_days=keep_days)
+    since = started.isoformat(timespec="seconds")
+    pending = store.open_jobs(keep_days, since=since, notified=False)
     candidates = [r for r in pending if r["score"] >= float(notify_cfg.get("min_score") or 0)]
     top = candidates[: int(notify_cfg.get("max_jobs", 25))]
     if send and top:
@@ -67,7 +68,8 @@ def run(config: dict, store: Store, http: Http | None = None, *, send: bool = Tr
             log.info("No notification channel configured - new jobs are on the dashboard / `jobpilot list`.")
 
     report_cfg = config.get("report") or {}
-    rows = store.query(seen_within_days=float(report_cfg.get("keep_days", 3)))
+    failed = {name for name, st in result.sources.items() if st.errors}
+    rows = store.open_jobs(keep_days, since=since, failed_sources=failed)
     result.site = str(
         build_site(rows, report_cfg.get("output_dir", "site"), report_cfg.get("title", "Job Autopilot"))
     )

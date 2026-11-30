@@ -188,6 +188,32 @@ class Store:
             args.append(int(limit))
         return [_row(r) for r in self.db.execute(sql, args).fetchall()]
 
+    def open_jobs(
+        self,
+        keep_days: float,
+        *,
+        since: str | None = None,
+        failed_sources: set[str] | None = None,
+        limit: int | None = None,
+        **filters,
+    ) -> list[dict]:
+        """Jobs that still match: seen in the latest run, or recently seen from a source that failed in it.
+
+        So a job that closed, or that no longer fits after you change config.yaml, drops out right away,
+        while one board being down for a run doesn't make its jobs vanish.
+        """
+        if since is None:
+            last = self.last_run()
+            if last:
+                since = last["started_at"]
+                stats = json.loads(last["stats"] or "{}")
+                failed_sources = {name for name, s in stats.items() if s.get("errors")}
+        rows = self.query(seen_within_days=keep_days, **filters)
+        if since:
+            failed = failed_sources or set()
+            rows = [r for r in rows if r["last_seen"] >= since or r["source"] in failed]
+        return rows[:limit] if limit else rows
+
     def counts(self) -> dict[str, int]:
         rows = self.db.execute("SELECT status, COUNT(*) AS n FROM jobs GROUP BY status").fetchall()
         return {r["status"]: r["n"] for r in rows}

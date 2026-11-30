@@ -86,13 +86,16 @@ def cmd_list(args) -> int:
     config = load_config(args.config)
     status = None if args.all else (args.status or ["new", "saved"])
     with _store(args, config) as store:
-        rows = store.query(
-            status=status,
-            min_score=args.min_score,
-            new_within_days=args.days,
-            seen_within_days=None if args.all else float(config["report"].get("keep_days", 3)),
-            limit=args.limit,
-        )
+        if args.all:
+            rows = store.query(min_score=args.min_score, new_within_days=args.days, limit=args.limit)
+        else:
+            rows = store.open_jobs(
+                float(config["report"].get("keep_days", 3)),
+                status=status,
+                min_score=args.min_score,
+                new_within_days=args.days,
+                limit=args.limit,
+            )
     if not rows:
         print("No jobs yet - run `jobpilot run` first (or loosen the filters in config.yaml).")
         return 0
@@ -151,11 +154,11 @@ def cmd_apply(args) -> int:
         if args.refs:
             jobs = _resolve_jobs(store, args.refs)
         else:
-            jobs = store.query(
+            jobs = store.open_jobs(
+                float(config["report"].get("keep_days", 3)),
                 status="new",
                 min_score=args.min_score,
                 limit=args.top,
-                seen_within_days=float(config["report"].get("keep_days", 3)),
             )
         if not jobs:
             print("Nothing to apply to. Run `jobpilot run`, or pass job ids / URLs.")
@@ -202,7 +205,7 @@ def cmd_report(args) -> int:
 
     config = load_config(args.config)
     with _store(args, config) as store:
-        rows = store.query(seen_within_days=float(config["report"].get("keep_days", 3)))
+        rows = store.open_jobs(float(config["report"].get("keep_days", 3)))
     path = build_site(rows, config["report"]["output_dir"], config["report"].get("title", "Job Autopilot"))
     print(f"Dashboard with {len(rows)} jobs: {path}")
     return 0

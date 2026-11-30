@@ -146,3 +146,13 @@ def test_helpers():
     assert from_iso("2026-11-01T10:00:00.1234567+02:00") is not None
     assert from_iso("garbage") is None
     assert job(location="Remote, US").remote
+
+
+def test_field_keywords_require_the_kind_of_work():
+    m = Matcher({**SEARCH, "field_keywords": ["engineer", "firmware", "hardware", "data"]})
+    assert m.evaluate(job("Firmware Intern")).keep
+    assert m.evaluate(job("Hardware Engineering Intern")).keep
+    assert not m.evaluate(job("Engineering Program Intern")).keep  # "engineering" is not "engineer"
+    assert not m.evaluate(job("Impact Assessment and Reporting Intern")).keep
+    assert m.evaluate(job("Impact Assessment and Reporting Intern")).rejected_by == "field"
+    assert Matcher(SEARCH).evaluate(job("Impact Assessment and Reporting Intern")).keep  # no field list

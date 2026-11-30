@@ -13,6 +13,7 @@ log = logging.getLogger(__name__)
 DEFAULTS: dict = {
     "search": {
         "title_keywords": ["intern", "internship", "co-op", "new grad"],
+        "field_keywords": [],
         "exclude_title": ["senior", "sr", "staff", "principal", "lead", "manager", "director"],
         "exclude_keywords": [],
         "exclude_companies": [],

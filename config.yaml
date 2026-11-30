@@ -1,14 +1,15 @@
 # =====================================================================================================
-#  Job Autopilot - search configuration
+#  Job Autopilot - search configuration          (tuned for: computer engineering students)
 #
 #  This file only describes WHAT you are looking for, so it is safe to commit (even to a public repo).
 #  Your personal details for pre-filling applications live in profile.yaml, which is git-ignored.
+#  Edit it on GitHub with the pencil icon; the next run uses your changes.
 # =====================================================================================================
 
 search:
-  # A job is considered only if its TITLE contains one of these. Matching is case-insensitive and
-  # whole-word ("intern" matches "Interns" but not "Internal"); spaces/hyphens are interchangeable.
-  # Prefix an entry with "re:" to use a regular expression, e.g. "re:\bSWE\b".
+  # 1) LEVEL - the title must contain one of these. Matching is case-insensitive and whole-word
+  #    ("intern" matches "Interns" but not "Internal"); spaces/hyphens are interchangeable.
+  #    Prefix an entry with "re:" to use a regular expression, e.g. "re:\bSWE\b".
   title_keywords:
     - intern
     - internship
@@ -19,6 +20,43 @@ search:
     - entry level
     - junior
     - apprentice
+
+  # 2) FIELD - the title must ALSO contain one of these (the kind of work). Empty list = any field.
+  #    Covers the software + hardware range computer engineers apply to.
+  field_keywords:
+    - engineer
+    - engineering
+    - software
+    - hardware
+    - firmware
+    - embedded
+    - electrical
+    - electronics
+    - computer
+    - developer
+    - silicon
+    - semiconductor
+    - chip
+    - asic
+    - fpga
+    - rtl
+    - vlsi
+    - verification
+    - digital design
+    - analog design
+    - circuit
+    - robotics
+    - autonomy
+    - systems
+    - devops
+    - cloud
+    - network
+    - security
+    - machine learning
+    - ai
+    - research
+    - gpu
+    - compiler
 
   # Titles containing any of these are dropped.
   exclude_title:
@@ -31,6 +69,20 @@ search:
     - director
     - head of
     - phd          # remove if you are a PhD student
+    - mechanical
+    - civil
+    - chemical
+    - technician   # "Engineering Technician" roles; remove if you want them
+    - sales
+    - marketing
+    - market research
+    - recruiting
+    - recruiter
+    - human resources
+    - accounting
+    - legal
+    - business development
+    - customer success
 
   # Dropped when found in the title OR the description.
   exclude_keywords: []          # e.g. ["security clearance", "ts/sci"]
@@ -38,69 +90,112 @@ search:
 
   # Where you want to work. Empty list = anywhere.
   # "US" and "Canada" are smart aliases: they also match "Austin, TX" or "Toronto, ON".
+  # Examples: [US, Remote]   [Texas, Remote]   [San Jose, Austin, Remote]   [Canada]
   locations:
     - US
     - Remote
   allow_remote: true            # remote jobs pass the location filter
   remote_only: false
 
-  # true = drop postings that say they don't sponsor visas or require citizenship.
+  # true = drop postings that say they don't sponsor visas or require U.S. citizenship.
   needs_sponsorship: false
 
   max_age_days: 30              # ignore postings older than this (when a date is known)
 
   # Ranking: +3 per skill in the title, +1 per skill in the description (max 5), +3 preferred company,
-  # +1 location match, +2 posted in the last 2 days (+1 this week). A title match alone is worth 3.
-  skills: [python, java, javascript, typescript, react, sql, machine learning, aws, c++, golang, rust]
-  preferred_companies: []       # e.g. [NVIDIA, Figma, Ramp]
-  min_score: 3                  # raise to 5+ to only keep jobs that also match your skills
+  # +1 location match, +2 posted in the last 2 days (+1 this week). Passing the filters alone is worth 3.
+  # e.g. "Embedded Software Engineer Intern" posted yesterday in Austin, TX = 3 + 3 + 3 + 1 + 2 = 12.
+  skills:
+    - embedded
+    - firmware
+    - fpga
+    - asic
+    - rtl
+    - verilog
+    - systemverilog
+    - vhdl
+    - vlsi
+    - digital design
+    - design verification
+    - hardware
+    - electrical
+    - silicon
+    - semiconductor
+    - gpu
+    - cuda
+    - computer architecture
+    - robotics
+    - software
+    - c++
+    - python
+    - linux
+    - rtos
+    - microcontroller
+    - pcb
+  preferred_companies: []       # e.g. [NVIDIA, Tenstorrent, SpaceX] - each gets +3
+  min_score: 3                  # raise to 6 to only keep jobs with one of your skills in the title
 
 sources:
   # Community-curated GitHub lists: thousands of US tech internships & new-grad roles, updated hourly.
+  # They also cover big companies whose own sites can't be read from GitHub (NVIDIA, Intel, AMD, Micron...).
   simplify:
     enabled: true
     repos:
       - SimplifyJobs/Summer2027-Internships
       - SimplifyJobs/New-Grad-Positions
-    categories: []              # e.g. [Software, "AI/ML/Data", Hardware, Product, Quant]; empty = all
+    categories: [Software, Hardware, "AI/ML/Data"]   # also available: Product, Quant; [] = all
     terms: []                   # e.g. ["Summer 2027"]; empty = all
 
-  # Company job boards. Find the token in a careers URL:
+  # Company job boards, read directly (full descriptions, posted within minutes).
+  # Find the token in a careers URL:
   #   job-boards.greenhouse.io/<token>   jobs.lever.co/<company>   jobs.ashbyhq.com/<board>
-  # Format: `token: Display Name` (the name is optional).
+  # Format: `token: Display Name`. Chosen from companies posting hardware/embedded/software
+  # internships right now; add or remove freely.
   greenhouse:
     enabled: true
     boards:
+      asteraearlycareer2027: Astera Labs      # chips - this board is renamed each hiring season
+      tenstorrentuniversity: Tenstorrent      # AI chips - university roles
+      samsungsemiconductor: Samsung Semiconductor
+      lightmatter: Lightmatter                # photonic chips
+      sitimecorporation: SiTime               # timing chips
+      neuralink: Neuralink
       spacex: SpaceX
       andurilindustries: Anduril
+      astranis: Astranis                      # satellites
+      muonspace: Muon Space
+      figureai: Figure AI                     # humanoid robots
+      queracomputinginc: QuEra Computing      # quantum computers
       figma: Figma
-      affirm: Affirm
-      janestreet: Jane Street
-      imc: IMC Trading
       doordashusa: DoorDash
-      astranis: Astranis
-      lightmatter: Lightmatter
-      figureai: Figure AI
+      affirm: Affirm
   lever:
     enabled: true
     companies:
-      palantir: Palantir
+      cirrus: Cirrus Logic                    # chips / audio
+      CesiumAstro: CesiumAstro                # space hardware
+      zoox: Zoox                              # self-driving
       tri: Toyota Research Institute
-      zoox: Zoox
+      quantinuum: Quantinuum
+      palantir: Palantir
   ashby:
     enabled: true
     boards:
+      cerebras: Cerebras                      # AI chips
+      Etched: Etched                          # AI chips
       shield: Shield AI
-      skydio: Skydio
+      skydio: Skydio                          # drones
       applied: Applied Intuition
-      notion: Notion
+      reliable-robotics: Reliable Robotics
+      bedrock-robotics: Bedrock Robotics
+      base-power: Base Power
       ramp: Ramp
-      cerebras: Cerebras
+      notion: Notion
 
-  # Workday career sites (big companies). Paste the career site URL.
+  # Workday career sites (big chip companies). Paste the career site URL.
   # Off by default: Workday refuses requests from cloud servers such as GitHub Actions (HTTP 429).
-  # It can work when you run `jobpilot run` on your own computer. NVIDIA, Micron, Applied Materials and
-  # many other Workday companies' internships already arrive through the `simplify` lists above.
+  # It can work when you run `jobpilot run` on your own computer. These companies' internships
+  # already arrive through the `simplify` lists above.
   workday:
     enabled: false
     search: [intern]            # searched on each site
@@ -109,6 +204,9 @@ sources:
       - { url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite", name: NVIDIA }
       - { url: "https://micron.wd1.myworkdayjobs.com/External", name: Micron }
       - { url: "https://amat.wd1.myworkdayjobs.com/External", name: Applied Materials }
+      - { url: "https://analogdevices.wd1.myworkdayjobs.com/External", name: Analog Devices }
+      - { url: "https://marvell.wd1.myworkdayjobs.com/MarvellCareers", name: Marvell }
+      - { url: "https://globalfoundries.wd1.myworkdayjobs.com/External", name: GlobalFoundries }
 
   # Remote-job boards.
   remoteok:
@@ -126,7 +224,7 @@ sources:
   adzuna:
     enabled: false
     countries: [us]             # gb, ca, in, de, au, ...
-    queries: [software intern, data intern]
+    queries: [computer engineering intern, embedded intern, firmware intern, hardware engineering intern]
     max_pages: 2
 
 notify:
@@ -136,7 +234,7 @@ notify:
 report:
   title: Job Autopilot
   output_dir: site
-  keep_days: 3                  # jobs not seen for this long are treated as closed and hidden
+  keep_days: 3                  # if a source is down, keep showing its jobs for this long
 
 storage:
   path: data/jobs.db

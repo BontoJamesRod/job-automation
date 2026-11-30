@@ -24,7 +24,7 @@ flowchart LR
 ## Quick start: run it on GitHub (about 5 minutes)
 
 1. **Create a repository** with these files (or fork it), and push.
-2. **Edit [`config.yaml`](config.yaml)**: what you're looking for (title keywords, locations, skills, companies). The defaults look for US tech internships and new-grad roles.
+2. **Edit [`config.yaml`](config.yaml)**: what you're looking for (title keywords, locations, skills, companies). The defaults are tuned for **computer engineering**: software, embedded, firmware, hardware, chip and robotics internships and new-grad roles in the US or remote.
 3. **Add a notification channel.** Go to *Settings → Secrets and variables → Actions → New repository secret*. The easiest is `DISCORD_WEBHOOK_URL` (Discord channel → *Edit channel → Integrations → Webhooks → New webhook → Copy URL*). See [Notifications](#notifications) for the others.
 4. **Run it.** Open the *Actions* tab, enable workflows if asked, then *Job hunt → Run workflow*. After that it runs every 6 hours by itself.
 5. **(Optional) Publish the dashboard.** *Settings → Pages → Source: GitHub Actions*, then add the repository **variable** (not a secret) `DEPLOY_PAGES` = `true`. Your dashboard will be at `https://<you>.github.io/<repo>/` and linked from every digest.
@@ -113,6 +113,7 @@ Everything is in [`config.yaml`](config.yaml), and every option is commented the
 | Key | Meaning |
 |---|---|
 | `search.title_keywords` | A job is kept only if its title contains one of these (whole words: `intern` matches *Interns* but not *Internal*) |
+| `search.field_keywords` | …and also one of these (the kind of work: `engineer`, `firmware`, `fpga`, …). Empty = any field |
 | `search.exclude_title` / `exclude_keywords` / `exclude_companies` | Drop jobs you don't want (`senior`, `security clearance`, …) |
 | `search.locations` | `[US, Remote]`, `[Canada]`, `[London, Berlin]`, or `[]` for anywhere. Remote jobs pass if `allow_remote: true` |
 | `search.needs_sponsorship` | `true` drops postings that say they don't sponsor visas or require citizenship |
