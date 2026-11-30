@@ -98,8 +98,11 @@ sources:
       cerebras: Cerebras
 
   # Workday career sites (big companies). Paste the career site URL.
+  # Off by default: Workday refuses requests from cloud servers such as GitHub Actions (HTTP 429).
+  # It can work when you run `jobpilot run` on your own computer. NVIDIA, Micron, Applied Materials and
+  # many other Workday companies' internships already arrive through the `simplify` lists above.
   workday:
-    enabled: true
+    enabled: false
     search: [intern]            # searched on each site
     max_pages: 3                # 20 results per page
     sites:

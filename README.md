@@ -2,7 +2,7 @@
 
 **Finds internships and jobs for you around the clock, sends you the best new matches, and pre-fills application forms so applying takes minutes instead of an hour.**
 
-- 🔎 **Finds jobs automatically.** It checks company career boards (Greenhouse, Lever, Ashby, Workday), the community-maintained [SimplifyJobs](https://github.com/SimplifyJobs) internship and new-grad lists (thousands of roles), and remote-job boards (Remote OK, Remotive, Arbeitnow, Adzuna). It runs every 6 hours on GitHub Actions for free; no server needed.
+- 🔎 **Finds jobs automatically.** It checks company career boards (Greenhouse, Lever, Ashby, and Workday when run from your own computer), the community-maintained [SimplifyJobs](https://github.com/SimplifyJobs) internship and new-grad lists (thousands of roles), and remote-job boards (Remote OK, Remotive, Arbeitnow, Adzuna). It runs every 6 hours on GitHub Actions for free; no server needed.
 - 🎯 **Filters and ranks them for you.** Matches on title keywords, locations (`US` understands `Austin, TX`), recency, visa sponsorship, and your skills. Duplicates across sources are merged.
 - 🔔 **Notifies you** with a digest of only *new* matches on Discord, Slack, Telegram, or email.
 - 📋 **Dashboard.** A searchable, filterable page of every open match (works on phones), published on GitHub Pages or downloadable from each run.
@@ -130,6 +130,8 @@ Find the company's careers page and look at the URL of a job:
 | `jobs.lever.co/`**`palantir`**`/…` | `lever.companies: { palantir: Palantir }` |
 | `jobs.ashbyhq.com/`**`ramp`**`/…` | `ashby.boards: { ramp: Ramp }` |
 | **`nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite`**`/job/…` | `workday.sites: [{ url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite", name: NVIDIA }]` |
+
+Workday is off by default because it refuses requests from GitHub's servers (`HTTP 429` in the run summary). It can work when you run `jobpilot run` on your own computer, and many Workday companies already appear through the SimplifyJobs lists.
 
 A wrong token shows up in the run summary as `HTTP 404 - board/company not found`; it never stops the other sources.
 

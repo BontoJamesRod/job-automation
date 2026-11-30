@@ -99,6 +99,10 @@ def describe_error(exc: Exception) -> str:
         code = exc.response.status_code
         hint = " - board/company not found, check the token in config.yaml" if code == 404 else ""
         return f"HTTP {code}{hint}"
+    if isinstance(exc, requests.exceptions.RetryError):
+        if "429" in str(exc):
+            return "HTTP 429 - the site is refusing automated requests (rate limited or blocked)"
+        return "gave up after repeated server errors"
     if isinstance(exc, requests.Timeout):
         return "timed out"
     if isinstance(exc, requests.ConnectionError):
