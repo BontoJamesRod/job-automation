@@ -1,0 +1,185 @@
+"""Send a digest of new matches to Discord, Slack, Telegram and/or email.
+
+A channel is enabled simply by setting its environment variables (GitHub secrets in Actions):
+  DISCORD_WEBHOOK_URL
+  SLACK_WEBHOOK_URL
+  TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID
+  SMTP_HOST + SMTP_USERNAME + SMTP_PASSWORD + EMAIL_TO   (optional: SMTP_PORT=587, EMAIL_FROM)
+"""
+
+from __future__ import annotations
+
+import html
+import logging
+import os
+import smtplib
+import ssl
+from email.message import EmailMessage
+
+from jobpilot.http import Http
+from jobpilot.util import from_iso, utcnow
+
+log = logging.getLogger(__name__)
+
+
+def _age(posted_at) -> str:
+    dt = from_iso(posted_at) if isinstance(posted_at, str) else posted_at
+    if not dt:
+        return ""
+    days = (utcnow() - dt).days
+    return "today" if days <= 0 else "1 day ago" if days == 1 else f"{days} days ago"
+
+
+def _line_parts(job: dict) -> tuple[str, str]:
+    meta = " · ".join(
+        x for x in (job.get("company"), job.get("location") or "", _age(job.get("posted_at"))) if x
+    )
+    return job["title"], meta
+
+
+def _header(total_new: int, shown: int) -> str:
+    more = f" (top {shown} shown)" if total_new > shown else ""
+    return f"🎯 {total_new} new job match{'es' if total_new != 1 else ''}{more}"
+
+
+def _chunks(lines: list[str], limit: int) -> list[str]:
+    out, cur = [], ""
+    for line in lines:
+        if len(cur) + len(line) + 1 > limit and cur:
+            out.append(cur)
+            cur = ""
+        cur += line + "\n"
+    if cur:
+        out.append(cur)
+    return out
+
+
+def configured_channels() -> list[str]:
+    env = os.environ
+    channels = []
+    if env.get("DISCORD_WEBHOOK_URL"):
+        channels.append("discord")
+    if env.get("SLACK_WEBHOOK_URL"):
+        channels.append("slack")
+    if env.get("TELEGRAM_BOT_TOKEN") and env.get("TELEGRAM_CHAT_ID"):
+        channels.append("telegram")
+    if env.get("SMTP_HOST") and env.get("EMAIL_TO"):
+        channels.append("email")
+    return channels
+
+
+# -- channels ---------------------------------------------------------------------------------------
+def send_discord(jobs, total_new, dashboard, http: Http) -> None:
+    lines = [f"**{_header(total_new, len(jobs))}**"]
+    for j in jobs:
+        title, meta = _line_parts(j)
+        lines.append(f"• **[{title.replace(']', ')')}]({j['url']})** — {meta} · score {j['score']:g}")
+    if dashboard:
+        lines.append(f"\n📋 All matches: {dashboard}")
+    for chunk in _chunks(lines, 1900):
+        # flags=4 suppresses link previews so the digest stays compact
+        http.post(os.environ["DISCORD_WEBHOOK_URL"], json={"content": chunk, "flags": 4})
+
+
+def send_slack(jobs, total_new, dashboard, http: Http) -> None:
+    def esc(s: str) -> str:
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+    lines = [f"*{_header(total_new, len(jobs))}*"]
+    for j in jobs:
+        title, meta = _line_parts(j)
+        lines.append(f"• <{j['url']}|{esc(title)}> — {esc(meta)} · score {j['score']:g}")
+    if dashboard:
+        lines.append(f"\n:clipboard: <{dashboard}|All matches>")
+    for chunk in _chunks(lines, 3500):
+        http.post(os.environ["SLACK_WEBHOOK_URL"], json={"text": chunk, "unfurl_links": False})
+
+
+def send_telegram(jobs, total_new, dashboard, http: Http) -> None:
+    e = html.escape
+    lines = [f"<b>{e(_header(total_new, len(jobs)))}</b>"]
+    for j in jobs:
+        title, meta = _line_parts(j)
+        lines.append(f'• <a href="{e(j["url"])}">{e(title)}</a> — {e(meta)} · score {j["score"]:g}')
+    if dashboard:
+        lines.append(f'\n📋 <a href="{e(dashboard)}">All matches</a>')
+    url = f"https://api.telegram.org/bot{os.environ['TELEGRAM_BOT_TOKEN']}/sendMessage"
+    for chunk in _chunks(lines, 3900):
+        http.post(
+            url,
+            json={
+                "chat_id": os.environ["TELEGRAM_CHAT_ID"],
+                "text": chunk,
+                "parse_mode": "HTML",
+                "disable_web_page_preview": True,
+            },
+        )
+
+
+def build_email(jobs, total_new, dashboard) -> EmailMessage:
+    env = os.environ
+    e = html.escape
+    msg = EmailMessage()
+    msg["Subject"] = _header(total_new, len(jobs)).replace("🎯 ", "")
+    msg["From"] = env.get("EMAIL_FROM") or env.get("SMTP_USERNAME") or env["EMAIL_TO"]
+    msg["To"] = env["EMAIL_TO"]
+    text = [_header(total_new, len(jobs)), ""]
+    rows = []
+    for j in jobs:
+        title, meta = _line_parts(j)
+        text.append(f"- {title} — {meta}\n  {j['url']}")
+        reasons = e(", ".join(j.get("reasons") or []))
+        rows.append(
+            f'<tr><td style="padding:10px 12px;border-bottom:1px solid #eee">'
+            f'<a href="{e(j["url"])}" style="font-weight:600;color:#1a56db;text-decoration:none">{e(title)}</a>'
+            f'<div style="color:#555;font-size:13px;margin-top:2px">{e(meta)}</div>'
+            f'<div style="color:#888;font-size:12px;margin-top:2px">{reasons}</div></td>'
+            f'<td style="padding:10px 12px;border-bottom:1px solid #eee;text-align:right;font-weight:600">'
+            f"{j['score']:g}</td></tr>"
+        )
+    if dashboard:
+        text.append(f"\nAll matches: {dashboard}")
+    link = f'<p><a href="{e(dashboard)}">Open the dashboard →</a></p>' if dashboard else ""
+    msg.set_content("\n".join(text))
+    msg.add_alternative(
+        f'<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:680px">'
+        f'<h2 style="font-size:18px">{e(_header(total_new, len(jobs)))}</h2>'
+        f'<table style="border-collapse:collapse;width:100%">{"".join(rows)}</table>{link}</div>',
+        subtype="html",
+    )
+    return msg
+
+
+def send_email(jobs, total_new, dashboard, http: Http | None = None) -> None:
+    env = os.environ
+    msg = build_email(jobs, total_new, dashboard)
+    port = int(env.get("SMTP_PORT") or 587)
+    context = ssl.create_default_context()
+    if port == 465:
+        server = smtplib.SMTP_SSL(env["SMTP_HOST"], port, context=context, timeout=30)
+    else:
+        server = smtplib.SMTP(env["SMTP_HOST"], port, timeout=30)
+        server.starttls(context=context)
+    with server:
+        if env.get("SMTP_USERNAME"):
+            server.login(env["SMTP_USERNAME"], env.get("SMTP_PASSWORD", ""))
+        server.send_message(msg)
+
+
+SENDERS = {"discord": send_discord, "slack": send_slack, "telegram": send_telegram, "email": send_email}
+
+
+def notify(jobs: list[dict], total_new: int, http: Http, dashboard: str = "") -> dict[str, str]:
+    """Send to every configured channel. Returns {channel: "ok" | error message}."""
+    results: dict[str, str] = {}
+    if not jobs:
+        return results
+    for channel in configured_channels():
+        try:
+            SENDERS[channel](jobs, total_new, dashboard, http)
+            results[channel] = "ok"
+        except Exception as exc:  # noqa: BLE001 - report and keep going with other channels
+            # Never log the exception text verbatim for webhooks: URLs embed secrets.
+            results[channel] = f"failed ({type(exc).__name__})"
+            log.warning("Notification via %s failed: %s", channel, type(exc).__name__)
+    return results

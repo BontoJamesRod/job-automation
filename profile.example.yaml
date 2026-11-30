@@ -1,0 +1,64 @@
+# =====================================================================================================
+#  Your details for pre-filling applications.
+#  Copy to profile.yaml (`jobpilot init` does it). profile.yaml is git-ignored: keep it on your machine
+#  and never commit it. It is used only locally by `jobpilot apply` and `jobpilot cover-letter`.
+# =====================================================================================================
+
+first_name: Ada
+last_name: Lovelace
+preferred_name: ""
+email: ada@example.com
+phone: "+1 555 0100"
+location: New York, NY          # city you're based in
+pronouns: ""
+
+linkedin: https://www.linkedin.com/in/your-handle
+github: https://github.com/your-handle
+website: ""                     # portfolio; GitHub is used if empty
+
+school: State University
+degree: Bachelor's
+major: Computer Science
+graduation: May 2027
+gpa: ""
+current_company: ""
+current_title: ""
+
+work_authorized: true           # legally authorized to work in the job's country
+needs_sponsorship: false        # will need visa sponsorship now or in the future
+willing_to_relocate: true
+over_18: true
+available_from: May 2027
+salary_expectation: ""          # leave empty to answer yourself
+how_did_you_hear: Company website
+
+# Files (paths are relative to this file).
+resume_path: resume.pdf         # uploaded to every application
+cover_letter_path: ""           # optional fixed cover letter; otherwise one is written per job
+resume_text_path: ""            # optional .txt/.md version of your resume for the AI writer
+
+# Used by the AI writer and the cover-letter template. Write it in your own voice.
+summary: >
+  Computer science student who builds things end to end. Last summer I built a data pipeline at a
+  startup that cut report generation from hours to minutes, and I maintain an open-source Python
+  library with 2k monthly downloads.
+skills: [Python, TypeScript, React, SQL, AWS]
+
+# Voluntary self-identification questions. "Decline" picks the "I don't wish to answer" option.
+eeo:
+  gender: Decline
+  race: Decline
+  hispanic: Decline
+  veteran: Decline
+  disability: Decline
+
+# Your own answers to recurring questions. `match` is a regular expression tested against the question
+# (case-insensitive). These win over the built-in rules. For a lone checkbox (e.g. "I agree to be
+# contacted"), answer "yes" here if you want it ticked - consent boxes are never ticked otherwise.
+custom_answers:
+  - match: "years of (professional |relevant )?experience"
+    answer: "1"
+  - match: "previously (worked|been employed) (at|for|by)"
+    answer: "No"
+  - match: "(are you|currently) (a |an )?(enrolled|student)"
+    answer: "Yes"

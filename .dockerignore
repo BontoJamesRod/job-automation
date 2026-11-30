@@ -1,0 +1,13 @@
+.git
+.github
+.venv
+venv
+tests
+data
+site
+applications
+.browser-data
+profile.yaml
+resume*
+.env
+**/__pycache__

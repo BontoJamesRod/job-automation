@@ -1,0 +1,144 @@
+# =====================================================================================================
+#  Job Autopilot - search configuration
+#
+#  This file only describes WHAT you are looking for, so it is safe to commit (even to a public repo).
+#  Your personal details for pre-filling applications live in profile.yaml, which is git-ignored.
+# =====================================================================================================
+
+search:
+  # A job is considered only if its TITLE contains one of these. Matching is case-insensitive and
+  # whole-word ("intern" matches "Interns" but not "Internal"); spaces/hyphens are interchangeable.
+  # Prefix an entry with "re:" to use a regular expression, e.g. "re:\bSWE\b".
+  title_keywords:
+    - intern
+    - internship
+    - co-op
+    - new grad
+    - university grad
+    - early career
+    - entry level
+    - junior
+    - apprentice
+
+  # Titles containing any of these are dropped.
+  exclude_title:
+    - senior
+    - sr
+    - staff
+    - principal
+    - lead
+    - manager
+    - director
+    - head of
+    - phd          # remove if you are a PhD student
+
+  # Dropped when found in the title OR the description.
+  exclude_keywords: []          # e.g. ["security clearance", "ts/sci"]
+  exclude_companies: []
+
+  # Where you want to work. Empty list = anywhere.
+  # "US" and "Canada" are smart aliases: they also match "Austin, TX" or "Toronto, ON".
+  locations:
+    - US
+    - Remote
+  allow_remote: true            # remote jobs pass the location filter
+  remote_only: false
+
+  # true = drop postings that say they don't sponsor visas or require citizenship.
+  needs_sponsorship: false
+
+  max_age_days: 30              # ignore postings older than this (when a date is known)
+
+  # Ranking: +3 per skill in the title, +1 per skill in the description (max 5), +3 preferred company,
+  # +1 location match, +2 posted in the last 2 days (+1 this week). A title match alone is worth 3.
+  skills: [python, java, javascript, typescript, react, sql, machine learning, aws, c++, golang, rust]
+  preferred_companies: []       # e.g. [NVIDIA, Figma, Ramp]
+  min_score: 3                  # raise to 5+ to only keep jobs that also match your skills
+
+sources:
+  # Community-curated GitHub lists: thousands of US tech internships & new-grad roles, updated hourly.
+  simplify:
+    enabled: true
+    repos:
+      - SimplifyJobs/Summer2027-Internships
+      - SimplifyJobs/New-Grad-Positions
+    categories: []              # e.g. [Software, "AI/ML/Data", Hardware, Product, Quant]; empty = all
+    terms: []                   # e.g. ["Summer 2027"]; empty = all
+
+  # Company job boards. Find the token in a careers URL:
+  #   job-boards.greenhouse.io/<token>   jobs.lever.co/<company>   jobs.ashbyhq.com/<board>
+  # Format: `token: Display Name` (the name is optional).
+  greenhouse:
+    enabled: true
+    boards:
+      spacex: SpaceX
+      andurilindustries: Anduril
+      figma: Figma
+      affirm: Affirm
+      janestreet: Jane Street
+      imc: IMC Trading
+      doordashusa: DoorDash
+      astranis: Astranis
+      lightmatter: Lightmatter
+      figureai: Figure AI
+  lever:
+    enabled: true
+    companies:
+      palantir: Palantir
+      tri: Toyota Research Institute
+      zoox: Zoox
+  ashby:
+    enabled: true
+    boards:
+      shield: Shield AI
+      skydio: Skydio
+      applied: Applied Intuition
+      notion: Notion
+      ramp: Ramp
+      cerebras: Cerebras
+
+  # Workday career sites (big companies). Paste the career site URL.
+  workday:
+    enabled: true
+    search: [intern]            # searched on each site
+    max_pages: 3                # 20 results per page
+    sites:
+      - { url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite", name: NVIDIA }
+      - { url: "https://micron.wd1.myworkdayjobs.com/External", name: Micron }
+      - { url: "https://amat.wd1.myworkdayjobs.com/External", name: Applied Materials }
+
+  # Remote-job boards.
+  remoteok:
+    enabled: true
+  remotive:
+    enabled: true
+    search: intern              # Remotive asks for <= ~4 calls/day: keep one search with a 6h schedule
+
+  # Europe-focused board.
+  arbeitnow:
+    enabled: false
+    max_pages: 3
+
+  # Broad aggregator (~20 countries). Free key: https://developer.adzuna.com -> set ADZUNA_APP_ID/ADZUNA_APP_KEY.
+  adzuna:
+    enabled: false
+    countries: [us]             # gb, ca, in, de, au, ...
+    queries: [software intern, data intern]
+    max_pages: 2
+
+notify:
+  max_jobs: 25                  # per digest; the rest are on the dashboard
+  min_score: 0                  # only notify about jobs at least this good
+
+report:
+  title: Job Autopilot
+  output_dir: site
+  keep_days: 3                  # jobs not seen for this long are treated as closed and hidden
+
+storage:
+  path: data/jobs.db
+
+# Optional AI help for `jobpilot apply` / `jobpilot cover-letter` (needs ANTHROPIC_API_KEY).
+ai:
+  model: claude-opus-5-5
+  effort: medium                # low | medium | high

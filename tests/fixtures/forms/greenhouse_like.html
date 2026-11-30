@@ -1,0 +1,63 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Apply - Software Engineering Intern</title>
+<style>
+  .visually-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+  .menu { display: none; border: 1px solid #ccc; }
+  .menu.open { display: block; }
+  .field { margin: 8px 0; }
+</style></head>
+<body>
+<h1>Software Engineering Intern</h1>
+<p>Acme builds developer tools with Python and React.</p>
+<form id="application" onsubmit="window.submitted = true; return false;">
+  <div class="field"><label for="first_name">First Name<span>*</span></label><input id="first_name" name="first_name" type="text" required></div>
+  <div class="field"><label for="last_name">Last Name<span>*</span></label><input id="last_name" name="last_name" type="text" required></div>
+  <div class="field"><label for="email">Email<span>*</span></label><input id="email" name="email" type="text" required></div>
+  <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel"></div>
+  <div class="field"><label for="resume">Resume/CV<span>*</span></label>
+    <button type="button">Attach</button><input id="resume" name="resume" type="file" class="visually-hidden" required></div>
+  <div class="field"><label for="cover_letter">Cover Letter</label><input id="cover_letter" name="cover_letter" type="file" class="visually-hidden"></div>
+  <div class="field"><label for="question_1">LinkedIn Profile</label><input id="question_1" name="question_1" type="text"></div>
+  <div class="field"><label for="question_2">Website</label><input id="question_2" name="question_2" type="text"></div>
+  <div class="field"><label for="question_3">School</label><input id="question_3" name="question_3" type="text" value="Prefilled University"></div>
+  <div class="field"><label for="question_4">Why do you want to work at Acme?<span>*</span></label><textarea id="question_4" name="question_4" required></textarea></div>
+  <div class="field"><label for="question_5">Are you legally authorized to work in the United States?<span>*</span></label>
+    <select id="question_5" name="question_5" required><option value="">Select...</option><option value="1">Yes</option><option value="0">No</option></select></div>
+  <div class="field"><label for="question_6">Will you now or in the future require sponsorship for employment visa status?<span>*</span></label>
+    <select id="question_6" name="question_6" required><option value="">Select...</option><option value="1">Yes</option><option value="0">No</option></select></div>
+  <div class="field"><label for="question_7">What is your expected graduation date?</label><input id="question_7" name="question_7" type="text"></div>
+
+  <!-- react-select style combobox -->
+  <div class="field" id="hear-field">
+    <label id="hear-label" for="hear">How did you hear about this job?<span>*</span></label>
+    <div class="select__control"><input id="hear" role="combobox" aria-labelledby="hear-label" aria-required="true" autocomplete="off"></div>
+    <div class="menu" id="hear-menu" role="listbox">
+      <div role="option">LinkedIn</div><div role="option">Company website</div><div role="option">Referral</div>
+    </div>
+    <input type="hidden" id="hear-value" name="hear_value">
+  </div>
+
+  <h3>Voluntary Self-Identification</h3>
+  <div class="field"><label for="gender">Gender</label>
+    <select id="gender" name="gender"><option value="">Please select</option><option>Male</option><option>Female</option><option>Decline To Self Identify</option></select></div>
+  <div class="field"><label for="race">Race</label>
+    <select id="race" name="race"><option value="">Please select</option><option>Asian</option><option>White</option><option>Decline To Self Identify</option></select></div>
+  <div class="field"><label for="veteran">Veteran Status</label>
+    <select id="veteran" name="veteran"><option value="">Please select</option><option>I am a protected veteran</option><option>I am not a protected veteran</option><option>I don't wish to answer</option></select></div>
+
+  <div class="field"><input type="checkbox" id="consent" name="consent" required><label for="consent">I agree to the privacy policy and certify my answers are true.</label></div>
+  <button type="submit" id="submit">Submit application</button>
+</form>
+<script>
+  const input = document.getElementById('hear'), menu = document.getElementById('hear-menu');
+  input.addEventListener('click', () => menu.classList.add('open'));
+  input.addEventListener('input', () => {
+    menu.classList.add('open');
+    for (const o of menu.children) o.style.display = o.textContent.toLowerCase().includes(input.value.toLowerCase()) ? '' : 'none';
+  });
+  for (const o of menu.children) o.addEventListener('click', () => {
+    document.getElementById('hear-value').value = o.textContent; input.value = o.textContent; menu.classList.remove('open');
+  });
+  document.getElementById('submit').addEventListener('click', () => { window.submitClicked = true; });
+</script>
+</body></html>

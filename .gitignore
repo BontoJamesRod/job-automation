@@ -1,0 +1,25 @@
+# Personal data - never commit
+profile.yaml
+resume*.pdf
+resume*.txt
+resume*.md
+!**/fixtures/**
+applications/
+.browser-data/
+.env
+
+# Generated
+data/*.db
+data/*.db-*
+site/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/

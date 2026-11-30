@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "job-autopilot"
+version = "1.0.0"
+description = "Automatically find internships and jobs, get notified, and pre-fill applications for review."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "requests>=2.31",
+  "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+# Browser-based application pre-filling (run locally).
+apply = ["playwright>=1.45"]
+# AI-written cover letters and answers to free-text questions.
+ai = ["anthropic>=2.0,<3"]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+jobpilot = "jobpilot.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["jobpilot*"]
+
+[tool.setuptools.package-data]
+jobpilot = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]

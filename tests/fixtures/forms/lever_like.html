@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Acme - Data Intern</title></head>
+<body>
+<form id="application-form" onsubmit="window.submitted = true; return false;">
+  <ul>
+    <li class="application-question"><label><div class="application-label">Resume/CV<span class="required">✱</span></div>
+      <input type="file" name="resume" id="resume-upload-input" style="display:none"></label></li>
+    <li class="application-question"><label><div class="application-label">Full name<span class="required">✱</span></div>
+      <div class="application-field"><input type="text" name="name" required></div></label></li>
+    <li class="application-question"><label><div class="application-label">Email<span class="required">✱</span></div>
+      <div class="application-field"><input type="email" name="email" required></div></label></li>
+    <li class="application-question"><label><div class="application-label">Phone</div>
+      <div class="application-field"><input type="text" name="phone"></div></label></li>
+    <li class="application-question"><label><div class="application-label">Current company</div>
+      <div class="application-field"><input type="text" name="org"></div></label></li>
+    <li class="application-question"><label><div class="application-label">LinkedIn URL</div>
+      <div class="application-field"><input type="text" name="urls[LinkedIn]"></div></label></li>
+    <li class="application-question"><label><div class="application-label">GitHub URL</div>
+      <div class="application-field"><input type="text" name="urls[GitHub]"></div></label></li>
+    <li class="application-question"><label><div class="application-label">Portfolio URL</div>
+      <div class="application-field"><input type="text" name="urls[Portfolio]"></div></label></li>
+  </ul>
+
+  <div class="application-question custom-question">
+    <div class="application-label"><div class="text">Are you authorized to work in the US without sponsorship?<span class="required">✱</span></div></div>
+    <ul data-qa="multiple-choice">
+      <li><label><input type="radio" name="cards[abc][field0]" value="Yes" required><span class="application-answer-alternative">Yes</span></label></li>
+      <li><label><input type="radio" name="cards[abc][field0]" value="No"><span class="application-answer-alternative">No</span></label></li>
+    </ul>
+  </div>
+  <div class="application-question custom-question">
+    <div class="application-label"><div class="text">Have you previously worked at Acme?</div></div>
+    <ul data-qa="multiple-choice">
+      <li><label><input type="radio" name="cards[abc][field1]" value="Yes"><span>Yes</span></label></li>
+      <li><label><input type="radio" name="cards[abc][field1]" value="No"><span>No</span></label></li>
+    </ul>
+  </div>
+  <fieldset>
+    <legend>Which programming languages do you use? (select all that apply)</legend>
+    <label><input type="checkbox" name="cards[abc][field2]" value="Python"> Python</label>
+    <label><input type="checkbox" name="cards[abc][field2]" value="Go"> Go</label>
+  </fieldset>
+
+  <div class="application-question"><label><div class="application-label">Additional information</div>
+    <textarea name="comments" placeholder="Add a cover letter or anything else you want to share."></textarea></label></div>
+
+  <div class="eeo"><label><div class="application-label">Gender</div>
+    <select name="eeo[gender]"><option value="">Select ...</option><option>Male</option><option>Female</option><option>Decline to self-identify</option></select></label></div>
+  <div class="eeo"><label><div class="application-label">Veteran status</div>
+    <select name="eeo[veteran]"><option value="">Select ...</option><option>I am a veteran</option><option>I am not a veteran</option><option>Decline to self-identify</option></select></label></div>
+
+  <button type="submit" id="btn-submit">Submit application</button>
+</form>
+</body></html>
