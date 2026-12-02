@@ -63,3 +63,11 @@ custom_answers:
     answer: "No"
   - match: "(are you|currently) (a |an )?(enrolled|student)"
     answer: "Yes"
+  # Common essay-style questions. Write your own answers here so --auto-submit can complete more forms
+  # (or set ANTHROPIC_API_KEY to have AI draft them per company).
+  # - match: "why (do you want|are you interested)"
+  #   answer: "..."
+  # --auto-submit only: allow ticking "I agree / I certify my answers are true / privacy policy" boxes.
+  # Uncomment ONLY if you accept the tool confirming those statements for you.
+  # - match: "agree|consent|certify|acknowledge|privacy"
+  #   answer: "yes"

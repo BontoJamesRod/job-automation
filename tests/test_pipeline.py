@@ -176,3 +176,84 @@ def test_jobs_from_a_failed_source_stay_visible(config, store, no_channels, cloc
     del routes["api.lever.co"]  # Lever is down for this run
     run(config, store, FakeHttp(routes))
     assert "Data Science Intern" in {r["title"] for r in store.open_jobs(3)}
+
+
+class FakeSMTP:
+    instances: list = []
+
+    def __init__(self, host, port, **kwargs):
+        self.host, self.port, self.logins, self.sent, self.tls = host, port, [], [], False
+        FakeSMTP.instances.append(self)
+
+    def starttls(self, context=None):
+        self.tls = True
+
+    def login(self, user, password):
+        if password == "wrong":
+            import smtplib
+
+            raise smtplib.SMTPAuthenticationError(535, b"Username and Password not accepted")
+        self.logins.append((user, password))
+
+    def send_message(self, msg):
+        self.sent.append(msg)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+@pytest.fixture
+def fake_smtp(monkeypatch):
+    FakeSMTP.instances = []
+    monkeypatch.setattr(notify_mod.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(notify_mod.smtplib, "SMTP_SSL", FakeSMTP)
+    return FakeSMTP
+
+
+JOBS = [
+    {
+        "title": "Firmware Intern",
+        "company": "Acme",
+        "location": "Austin, TX",
+        "posted_at": None,
+        "score": 9,
+        "reasons": [],
+        "url": "https://x.com/1",
+    }
+]
+
+
+def test_email_needs_only_address_and_app_password(no_channels, monkeypatch, fake_smtp):
+    monkeypatch.setenv("EMAIL_ADDRESS", "me@gmail.com")
+    monkeypatch.setenv("EMAIL_APP_PASSWORD", "abcd efgh ijkl mnop")  # Google shows it with spaces
+    assert notify_mod.configured_channels() == ["email"]
+    assert notify_mod.notify(JOBS, 1, FakeHttp()) == {"email": "ok"}
+    [smtp] = fake_smtp.instances
+    assert (smtp.host, smtp.port, smtp.tls) == ("smtp.gmail.com", 587, True)
+    assert smtp.logins == [("me@gmail.com", "abcdefghijklmnop")]
+    assert smtp.sent[0]["To"] == "me@gmail.com" and "Firmware Intern" in smtp.sent[0].as_string()
+
+
+def test_email_other_providers_and_overrides(no_channels, monkeypatch, fake_smtp):
+    monkeypatch.setenv("EMAIL_ADDRESS", "me@yahoo.com")
+    monkeypatch.setenv("EMAIL_APP_PASSWORD", "pw")
+    monkeypatch.setenv("EMAIL_TO", "other@school.edu")
+    notify_mod.notify(JOBS, 1, FakeHttp())
+    [smtp] = fake_smtp.instances
+    assert (smtp.host, smtp.port, smtp.tls) == ("smtp.mail.yahoo.com", 465, False)
+    assert smtp.sent[0]["To"] == "other@school.edu"
+
+    monkeypatch.setenv("EMAIL_ADDRESS", "me@unknown-provider.org")
+    assert notify_mod.configured_channels() == []  # needs SMTP_HOST for unknown providers
+    monkeypatch.setenv("SMTP_HOST", "mail.unknown-provider.org")
+    assert notify_mod.configured_channels() == ["email"]
+
+
+def test_email_wrong_password_gets_a_hint(no_channels, monkeypatch, fake_smtp):
+    monkeypatch.setenv("EMAIL_ADDRESS", "me@gmail.com")
+    monkeypatch.setenv("EMAIL_APP_PASSWORD", "wrong")
+    result = notify_mod.notify(JOBS, 1, FakeHttp())
+    assert "use an app password" in result["email"]

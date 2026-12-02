@@ -9,7 +9,7 @@
 <body>
 <h1>Software Engineering Intern</h1>
 <p>Acme builds developer tools with Python and React.</p>
-<form id="application" onsubmit="window.submitted = true; return false;">
+<form id="application" onsubmit="window.submitted = true; document.body.innerHTML = '<h1>Thank you for applying!</h1><p>We have received your application.</p>'; return false;">
   <div class="field"><label for="first_name">First Name<span>*</span></label><input id="first_name" name="first_name" type="text" required></div>
   <div class="field"><label for="last_name">Last Name<span>*</span></label><input id="last_name" name="last_name" type="text" required></div>
   <div class="field"><label for="email">Email<span>*</span></label><input id="email" name="email" type="text" required></div>

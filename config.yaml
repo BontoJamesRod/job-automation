@@ -1,5 +1,5 @@
 # =====================================================================================================
-#  Job Autopilot - search configuration          (tuned for: computer engineering students)
+#  Job Autopilot - search configuration     (wide net; computer engineering jobs rank first)
 #
 #  This file only describes WHAT you are looking for, so it is safe to commit (even to a public repo).
 #  Your personal details for pre-filling applications live in profile.yaml, which is git-ignored.
@@ -22,43 +22,13 @@ search:
     - apprentice
 
   # 2) FIELD - the title must ALSO contain one of these (the kind of work). Empty list = any field.
-  #    Covers the software + hardware range computer engineers apply to.
-  field_keywords:
-    - engineer
-    - engineering
-    - software
-    - hardware
-    - firmware
-    - embedded
-    - electrical
-    - electronics
-    - computer
-    - developer
-    - silicon
-    - semiconductor
-    - chip
-    - asic
-    - fpga
-    - rtl
-    - vlsi
-    - verification
-    - digital design
-    - analog design
-    - circuit
-    - robotics
-    - autonomy
-    - systems
-    - devops
-    - cloud
-    - network
-    - security
-    - machine learning
-    - ai
-    - research
-    - gpu
-    - compiler
+  #    Set to [] so you see every intern/new-grad role. To get only engineering & tech roles back,
+  #    replace [] with:
+  #    [engineer, engineering, software, hardware, firmware, embedded, electrical, electronics, computer, developer, silicon, semiconductor, chip, asic, fpga, rtl, vlsi, verification, digital design, analog design, circuit, robotics, autonomy, systems, devops, cloud, network, security, machine learning, ai, research, gpu, compiler]
+  field_keywords: []
 
-  # Titles containing any of these are dropped.
+  # Titles containing any of these are dropped. Experienced-level roles are kept out because
+  # applications from students to them are rejected automatically.
   exclude_title:
     - senior
     - sr
@@ -69,20 +39,6 @@ search:
     - director
     - head of
     - phd          # remove if you are a PhD student
-    - mechanical
-    - civil
-    - chemical
-    - technician   # "Engineering Technician" roles; remove if you want them
-    - sales
-    - marketing
-    - market research
-    - recruiting
-    - recruiter
-    - human resources
-    - accounting
-    - legal
-    - business development
-    - customer success
 
   # Dropped when found in the title OR the description.
   exclude_keywords: []          # e.g. ["security clearance", "ts/sci"]
@@ -143,7 +99,7 @@ sources:
     repos:
       - SimplifyJobs/Summer2027-Internships
       - SimplifyJobs/New-Grad-Positions
-    categories: [Software, Hardware, "AI/ML/Data"]   # also available: Product, Quant; [] = all
+    categories: []              # [] = all; or e.g. [Software, Hardware, "AI/ML/Data", Product, Quant]
     terms: []                   # e.g. ["Summer 2027"]; empty = all
 
   # Company job boards, read directly (full descriptions, posted within minutes).

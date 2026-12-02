@@ -6,7 +6,7 @@
 - 🎯 **Filters and ranks them for you.** Matches on title keywords, locations (`US` understands `Austin, TX`), recency, visa sponsorship, and your skills. Duplicates across sources are merged.
 - 🔔 **Notifies you** with a digest of only *new* matches on Discord, Slack, Telegram, or email.
 - 📋 **Dashboard.** A searchable, filterable page of every open match (works on phones), published on GitHub Pages or downloadable from each run.
-- ✍️ **Pre-fills applications.** `jobpilot apply` opens each job in a browser and fills in your name, contact details, links, education, work authorization, EEO answers and custom questions, and uploads your resume. It can also draft cover letters and short answers with AI. **You review every form and click Submit yourself.**
+- ✍️ **Pre-fills applications.** `jobpilot apply` opens each job in a browser and fills in your name, contact details, links, education, work authorization, EEO answers and custom questions, and uploads your resume. It can also draft cover letters and short answers with AI. **You review each form and click Submit, or let `--auto-submit` send the complete ones for you.**
 
 ```mermaid
 flowchart LR
@@ -24,8 +24,8 @@ flowchart LR
 ## Quick start: run it on GitHub (about 5 minutes)
 
 1. **Create a repository** with these files (or fork it), and push.
-2. **Edit [`config.yaml`](config.yaml)**: what you're looking for (title keywords, locations, skills, companies). The defaults are tuned for **computer engineering**: software, embedded, firmware, hardware, chip and robotics internships and new-grad roles in the US or remote.
-3. **Add a notification channel.** Go to *Settings → Secrets and variables → Actions → New repository secret*. The easiest is `DISCORD_WEBHOOK_URL` (Discord channel → *Edit channel → Integrations → Webhooks → New webhook → Copy URL*). See [Notifications](#notifications) for the others.
+2. **Edit [`config.yaml`](config.yaml)**: what you're looking for (title keywords, locations, skills, companies). The defaults cast a **wide net**: every internship, co-op and new-grad role in the US or remote, in any field, with computer engineering roles (embedded, firmware, chips, software, robotics) ranked first.
+3. **Get the digest by email.** Create an app password for your email account ([Gmail: myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords); needs 2-Step Verification). Then go to *Settings → Secrets and variables → Actions → New repository secret* and add `EMAIL_ADDRESS` (your address) and `EMAIL_APP_PASSWORD` (the app password). Discord, Slack and Telegram work too; see [Notifications](#notifications).
 4. **Run it.** Open the *Actions* tab, enable workflows if asked, then *Job hunt → Run workflow*. After that it runs every 6 hours by itself.
 5. **(Optional) Publish the dashboard.** *Settings → Pages → Source: GitHub Actions*, then add the repository **variable** (not a secret) `DEPLOY_PAGES` = `true`. Your dashboard will be at `https://<you>.github.io/<repo>/` and linked from every digest.
    Without Pages, download the `job-dashboard` artifact from any run and open `index.html`.
@@ -81,10 +81,41 @@ It opens your top new matches (default 5, or pass job ids / any application URL)
 5. It **outlines everything** it did: 🟩 filled from your profile · 🟪 drafted by AI (read it!) · 🟧 needs you.
 6. **You check the form and press Submit.** Then type `a` to mark it applied, `f` to fill again (after moving to the next page of a multi-step form such as Workday), Enter for the next job, or `q` to quit.
 
-What it deliberately **won't** do:
-- submit an application;
-- tick consent, certification or "I agree" boxes (unless you write a `custom_answers` entry for that exact question);
-- overwrite anything already filled in.
+What it deliberately **won't** do (in either mode):
+- tick consent, certification or "I agree" boxes, unless you add a `custom_answers` entry allowing it;
+- overwrite anything already filled in;
+- solve or get around CAPTCHAs.
+
+### Auto-submit: apply in bulk
+
+```bash
+jobpilot apply --auto-submit
+```
+
+It works through your best new matches and **submits every application it can complete on its own**, then saves a screenshot of each confirmation under `applications/`. It skips a job, without submitting, when:
+
+- a required question has no answer in `profile.yaml`;
+- a cover letter or AI answer still contains an `[ADD: …]` placeholder;
+- the site shows a CAPTCHA;
+- the site needs an account or a multi-page application (Workday, iCIMS, Taleo, big-tech career sites);
+- Submit gives no confirmation.
+
+Skipped jobs go into `applications/needs-you-<date>.md` with links, so you can finish them by hand. They're marked `saved` and never retried automatically, so nothing is sent twice.
+
+Limits keep you from looking like spam:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--max-submit` | 25 | submissions per session |
+| `--per-company` | 3 | applications per company per month (recruiters see every one) |
+| *(fixed)* | 5 s | pause between submissions |
+
+To make more forms complete without you:
+- add AI (`ANTHROPIC_API_KEY`) for "why us?" questions;
+- add your answers to common questions under `custom_answers` in `profile.yaml`;
+- if you accept the tool ticking "I agree / I certify" boxes for you, uncomment the consent entry there.
+
+Run it on your own computer, where you can see the browser. It isn't meant for GitHub Actions: that would need your resume and personal details on GitHub, and CAPTCHAs block cloud browsers.
 
 It is built for Greenhouse-, Lever- and Ashby-style forms and ordinary HTML forms; anything it can't answer is outlined for you. Workday and other sites that require an account work page by page, and the browser profile in `.browser-data/` keeps you logged in between sessions.
 
@@ -145,7 +176,7 @@ Set any of these as GitHub **secrets** (or environment variables when running lo
 | Discord | `DISCORD_WEBHOOK_URL` |
 | Slack | `SLACK_WEBHOOK_URL` ([incoming webhook](https://api.slack.com/messaging/webhooks)) |
 | Telegram | `TELEGRAM_BOT_TOKEN` (from @BotFather) + `TELEGRAM_CHAT_ID` |
-| Email | `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_TO` (+ optional `SMTP_PORT`=587, `EMAIL_FROM`). Gmail: `smtp.gmail.com` with an [app password](https://support.google.com/accounts/answer/185833) |
+| Email | `EMAIL_ADDRESS` + `EMAIL_APP_PASSWORD` ([Gmail app password](https://myaccount.google.com/apppasswords)); the server is picked automatically for Gmail, Outlook, Yahoo and iCloud. Others: add `SMTP_HOST` (+ `SMTP_PORT`). Optional `EMAIL_TO` to send somewhere else |
 | Adzuna source | `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` ([free key](https://developer.adzuna.com/)) |
 
 Optional repository **variables**: `DEPLOY_PAGES=true` (publish dashboard), `DASHBOARD_URL` (custom link in digests).
@@ -168,7 +199,7 @@ docker run -d --name jobs --restart unless-stopped --env-file .env -v "$PWD/conf
 
 - **Official and public sources only.** Every source is a public API or feed that companies and boards publish for exactly this purpose. LinkedIn and Indeed are deliberately **not** scraped: it breaks their terms and gets accounts banned. Use their own job alerts alongside this tool.
 - **Polite by default.** Runs every 6 hours with retries and backoff. Remotive asks for at most about 4 requests a day, which the default schedule respects; Remote OK and Remotive ask that you credit them as the source, which the dashboard does.
-- **A human submits every application.** Pre-filled answers can be wrong in ways that cost you an offer (work authorization, start dates), and recruiters notice mass-submitted applications. The tool removes the typing, not your judgment.
+- **You decide what gets sent.** By default you review every application. `--auto-submit` only sends forms it could fill completely from your own answers, caps applications per company, and lists everything else for you. Check `profile.yaml` carefully before using it: a wrong answer to "authorized to work?" goes to every company.
 - **Your data stays yours.** Personal details exist only in your local `profile.yaml`. GitHub Actions only needs `config.yaml` and the notification secrets.
 
 ## Troubleshooting

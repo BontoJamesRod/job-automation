@@ -158,14 +158,34 @@ def cmd_apply(args) -> int:
                 float(config["report"].get("keep_days", 3)),
                 status="new",
                 min_score=args.min_score,
-                limit=args.top,
+                limit=args.top or (args.max_submit * 3 if args.auto_submit else 5),
             )
         if not jobs:
             print("Nothing to apply to. Run `jobpilot run`, or pass job ids / URLs.")
             return 0
-        print(f"Opening {len(jobs)} application(s). Nothing is ever submitted for you.")
-        counts = run_session(jobs, profile, config, store, use_ai=not args.no_ai, headless=args.headless)
-    print(f"\nDone: opened {counts['opened']}, marked {counts['applied']} as applied.")
+        if args.auto_submit:
+            print(
+                f"AUTO-SUBMIT is on: up to {args.max_submit} complete applications will be submitted without asking\n"
+                f"(max {args.per_company} per company per month). Jobs that need you are listed at the end.\n"
+                "Press Ctrl+C at any time to stop."
+            )
+        else:
+            print(f"Opening {len(jobs)} application(s). You review and submit each one.")
+        counts = run_session(
+            jobs,
+            profile,
+            config,
+            store,
+            use_ai=not args.no_ai,
+            headless=args.headless,
+            auto_submit=args.auto_submit,
+            max_submit=args.max_submit,
+            max_per_company=args.per_company,
+        )
+    if args.auto_submit:
+        print(f"\nDone: submitted {counts['submitted']}, {counts['needs_you']} need you.")
+    else:
+        print(f"\nDone: opened {counts['opened']}, marked {counts['applied']} as applied.")
     return 0
 
 
@@ -276,13 +296,27 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--note")
     s.set_defaults(fn=cmd_mark)
 
-    s = sub.add_parser("apply", help="open applications in a browser, pre-filled for you to review & submit")
+    s = sub.add_parser("apply", help="pre-fill applications in a browser (you submit, or --auto-submit)")
     s.add_argument(
         "refs", nargs="*", help="job ids (or prefixes) or application URLs; default: top new matches"
     )
-    s.add_argument("--top", type=int, default=5, help="how many top matches to open (default 5)")
+    s.add_argument(
+        "--top", type=int, help="how many top matches to try (default 5; with --auto-submit 3x --max-submit)"
+    )
     s.add_argument("--min-score", type=float)
     s.add_argument("--no-ai", action="store_true", help="don't use Claude for cover letters / answers")
+    s.add_argument(
+        "--auto-submit",
+        action="store_true",
+        help="submit applications that are completely filled, without asking; the rest are listed for you",
+    )
+    s.add_argument("--max-submit", type=int, default=25, help="auto-submit at most this many (default 25)")
+    s.add_argument(
+        "--per-company",
+        type=int,
+        default=3,
+        help="auto-submit at most this many per company per month (default 3)",
+    )
     s.add_argument("--headless", action="store_true", help=argparse.SUPPRESS)
     s.set_defaults(fn=cmd_apply)
 

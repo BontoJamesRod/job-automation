@@ -4,7 +4,8 @@ A channel is enabled simply by setting its environment variables (GitHub secrets
   DISCORD_WEBHOOK_URL
   SLACK_WEBHOOK_URL
   TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID
-  SMTP_HOST + SMTP_USERNAME + SMTP_PASSWORD + EMAIL_TO   (optional: SMTP_PORT=587, EMAIL_FROM)
+  EMAIL_ADDRESS + EMAIL_APP_PASSWORD     (Gmail, Outlook, Yahoo, iCloud: the server is worked out)
+  or SMTP_HOST + SMTP_USERNAME + SMTP_PASSWORD (+ optional SMTP_PORT, EMAIL_TO, EMAIL_FROM)
 """
 
 from __future__ import annotations
@@ -54,6 +55,41 @@ def _chunks(lines: list[str], limit: int) -> list[str]:
     return out
 
 
+# Mail servers for common providers, so an address + app password is all you need to set.
+SMTP_PRESETS = {
+    "gmail.com": ("smtp.gmail.com", 587),
+    "googlemail.com": ("smtp.gmail.com", 587),
+    "outlook.com": ("smtp-mail.outlook.com", 587),
+    "hotmail.com": ("smtp-mail.outlook.com", 587),
+    "live.com": ("smtp-mail.outlook.com", 587),
+    "yahoo.com": ("smtp.mail.yahoo.com", 465),
+    "icloud.com": ("smtp.mail.me.com", 587),
+    "me.com": ("smtp.mail.me.com", 587),
+}
+
+
+def email_settings() -> dict | None:
+    """EMAIL_ADDRESS + EMAIL_APP_PASSWORD is enough for Gmail/Outlook/Yahoo/iCloud; the SMTP_* and
+    EMAIL_TO/EMAIL_FROM variables override the defaults (e.g. for other providers)."""
+    env = os.environ
+    user = (env.get("SMTP_USERNAME") or env.get("EMAIL_ADDRESS") or "").strip()
+    password = env.get("SMTP_PASSWORD") or env.get("EMAIL_APP_PASSWORD") or ""
+    preset = SMTP_PRESETS.get(user.rsplit("@", 1)[-1].lower()) if "@" in user else None
+    host = env.get("SMTP_HOST") or (preset[0] if preset else "")
+    port = int(env.get("SMTP_PORT") or (preset[1] if preset else 587))
+    to = env.get("EMAIL_TO") or (user if "@" in user else "")
+    if not (host and to):
+        return None
+    return {
+        "host": host,
+        "port": port,
+        "user": user,
+        "password": password.replace(" ", ""),
+        "to": to,
+        "from": env.get("EMAIL_FROM") or user or to,
+    }
+
+
 def configured_channels() -> list[str]:
     env = os.environ
     channels = []
@@ -63,7 +99,7 @@ def configured_channels() -> list[str]:
         channels.append("slack")
     if env.get("TELEGRAM_BOT_TOKEN") and env.get("TELEGRAM_CHAT_ID"):
         channels.append("telegram")
-    if env.get("SMTP_HOST") and env.get("EMAIL_TO"):
+    if email_settings():
         channels.append("email")
     return channels
 
@@ -117,12 +153,12 @@ def send_telegram(jobs, total_new, dashboard, http: Http) -> None:
 
 
 def build_email(jobs, total_new, dashboard) -> EmailMessage:
-    env = os.environ
+    settings = email_settings() or {}
     e = html.escape
     msg = EmailMessage()
     msg["Subject"] = _header(total_new, len(jobs)).replace("🎯 ", "")
-    msg["From"] = env.get("EMAIL_FROM") or env.get("SMTP_USERNAME") or env["EMAIL_TO"]
-    msg["To"] = env["EMAIL_TO"]
+    msg["From"] = settings.get("from", "")
+    msg["To"] = settings.get("to", "")
     text = [_header(total_new, len(jobs)), ""]
     rows = []
     for j in jobs:
@@ -151,18 +187,19 @@ def build_email(jobs, total_new, dashboard) -> EmailMessage:
 
 
 def send_email(jobs, total_new, dashboard, http: Http | None = None) -> None:
-    env = os.environ
+    settings = email_settings()
+    if not settings:
+        raise RuntimeError("email is not configured")
     msg = build_email(jobs, total_new, dashboard)
-    port = int(env.get("SMTP_PORT") or 587)
     context = ssl.create_default_context()
-    if port == 465:
-        server = smtplib.SMTP_SSL(env["SMTP_HOST"], port, context=context, timeout=30)
+    if settings["port"] == 465:
+        server = smtplib.SMTP_SSL(settings["host"], 465, context=context, timeout=30)
     else:
-        server = smtplib.SMTP(env["SMTP_HOST"], port, timeout=30)
+        server = smtplib.SMTP(settings["host"], settings["port"], timeout=30)
         server.starttls(context=context)
     with server:
-        if env.get("SMTP_USERNAME"):
-            server.login(env["SMTP_USERNAME"], env.get("SMTP_PASSWORD", ""))
+        if settings["user"] and settings["password"]:
+            server.login(settings["user"], settings["password"])
         server.send_message(msg)
 
 
@@ -181,5 +218,7 @@ def notify(jobs: list[dict], total_new: int, http: Http, dashboard: str = "") ->
         except Exception as exc:  # noqa: BLE001 - report and keep going with other channels
             # Never log the exception text verbatim for webhooks: URLs embed secrets.
             results[channel] = f"failed ({type(exc).__name__})"
+            if isinstance(exc, smtplib.SMTPAuthenticationError):
+                results[channel] += " - login rejected: use an app password, not your normal password"
             log.warning("Notification via %s failed: %s", channel, type(exc).__name__)
     return results

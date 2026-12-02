@@ -160,3 +160,38 @@ def test_refill_is_idempotent(browser, resume):
     _fill(page, resume)
     second = _fill(page, resume)
     assert second.filled == [] and second.uploaded == []
+
+
+@pytest.mark.parametrize(
+    "text,hit",
+    [
+        ("Submit application", True),
+        ("Submit Application", True),
+        ("Submit", True),
+        ("Submit your application", True),
+        ("Send application", True),
+        ("Apply", False),
+        ("Search jobs", False),
+    ],
+)
+def test_submit_button_names(text, hit):
+    from jobpilot.autofill import SUBMIT_RX
+
+    assert bool(SUBMIT_RX.search(text)) is hit
+
+
+@pytest.mark.parametrize(
+    "text,hit",
+    [
+        ("Thank you for applying!", True),
+        ("Your application has been submitted.", True),
+        ("We have received your application", True),
+        ("Application submitted! Thanks for applying to Acme.", True),
+        ("Thank you for your interest in Acme. We're hiring engineers.", False),
+        ("Submit your application below", False),
+    ],
+)
+def test_confirmation_text(text, hit):
+    from jobpilot.autofill import CONFIRM_RX
+
+    assert bool(CONFIRM_RX.search(text)) is hit

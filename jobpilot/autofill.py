@@ -557,7 +557,10 @@ def fill_page(
         if single_box:
             # A lone checkbox is usually consent/certification: only tick it if YOU wrote a custom answer.
             label = first.label or question
-            if key == "custom" and norm(answer or "") in ("yes", "true", "checked") and _check(first):
+            box_answer = next((a for pattern, a in custom if pattern.search(label)), None)
+            if box_answer is None and key == "custom":
+                box_answer = answer
+            if norm(box_answer or "") in ("yes", "true", "checked") and _check(first):
                 report.filled.append((label, "checked"))
                 mark(first, GREEN)
             elif required or CONSENT.search(label):
@@ -628,3 +631,92 @@ def open_application(page, url: str) -> None:
             except Exception as exc:  # noqa: BLE001
                 log.debug("apply button click failed: %s", exc)
             return
+
+
+# -- submitting (only used by `jobpilot apply --auto-submit`) ----------------------------------------------
+SUBMIT_RX = re.compile(
+    r"^\s*(submit(\s+(my|your))?(\s+application)?|send(\s+(my|your))?\s+application|complete\s+application"
+    r"|finish(\s+application)?)\s*[›»→>]?\s*$",
+    re.I,
+)
+CONFIRM_RX = re.compile(
+    r"thank(s| you)[^.!\n]{0,40}(for (applying|your application|submitting))"
+    r"|application[^.!\n]{0,30}(has been|was)\s+(submitted|received)"
+    r"|(we('ve| have)|has been) received your application|successfully (submitted|applied)"
+    r"|application (submitted|received|complete)",
+    re.I,
+)
+CONFIRM_URL = re.compile(r"confirm|thank|success|submitted|application-complete", re.I)
+
+# A CAPTCHA the person has to solve: a visible challenge, or a visible "I'm not a robot" checkbox.
+# (Invisible reCAPTCHA/hCaptcha that passes on its own is fine.) It is never bypassed.
+CAPTCHA_JS = r"""
+() => [...document.querySelectorAll('iframe')].some((f) => {
+  const src = f.src || '', r = f.getBoundingClientRect(), s = getComputedStyle(f);
+  if (r.width < 10 || r.height < 10 || s.visibility === 'hidden' || s.display === 'none' || +s.opacity === 0) return false;
+  if (/recaptcha\/(api2|enterprise)\/bframe|hcaptcha\.com.*frame=challenge|challenges\.cloudflare\.com/.test(src)) return true;
+  return /recaptcha\/(api2|enterprise)\/anchor|hcaptcha\.com.*frame=checkbox/.test(src) && !/size=invisible/.test(src);
+})
+"""
+INVALID_JS = r"""
+() => [...document.querySelectorAll('input, select, textarea')].some((e) =>
+  e.getAttribute('aria-invalid') === 'true' || (e.willValidate && !e.checkValidity()))
+"""
+
+
+def _frames_eval(page, script: str) -> bool:
+    for frame in page.frames:
+        try:
+            if frame.evaluate(script):
+                return True
+        except Exception:  # noqa: BLE001
+            continue
+    return False
+
+
+def captcha_visible(page) -> bool:
+    return _frames_eval(page, CAPTCHA_JS)
+
+
+def _page_text(page) -> str:
+    texts = []
+    for frame in page.frames[:6]:
+        try:
+            texts.append(frame.locator("body").inner_text(timeout=2000))
+        except Exception:  # noqa: BLE001
+            continue
+    return "\n".join(texts)
+
+
+def find_submit_button(page):
+    for frame in page.frames:
+        try:
+            buttons = frame.get_by_role("button", name=SUBMIT_RX)
+            visible = [buttons.nth(i) for i in range(buttons.count()) if buttons.nth(i).is_visible()]
+        except Exception:  # noqa: BLE001
+            continue
+        if visible:
+            return visible[-1]  # the one at the bottom of the form
+    return None
+
+
+def submit_application(page, timeout: float = 20.0) -> str:
+    """Click Submit and wait for proof. Returns submitted | captcha | errors | no_button | unconfirmed."""
+    if captcha_visible(page):
+        return "captcha"
+    button = find_submit_button(page)
+    if button is None:
+        return "no_button"
+    seen_before = {m.group(0).lower() for m in CONFIRM_RX.finditer(_page_text(page))}
+    url_before = page.url
+    button.click(timeout=5000)
+    for _ in range(int(timeout * 2)):
+        page.wait_for_timeout(500)
+        if page.url != url_before and CONFIRM_URL.search(urlsplit(page.url).path):
+            return "submitted"
+        hits = {m.group(0).lower() for m in CONFIRM_RX.finditer(_page_text(page))}
+        if hits - seen_before:
+            return "submitted"
+        if captcha_visible(page):
+            return "captcha"
+    return "errors" if _frames_eval(page, INVALID_JS) else "unconfirmed"

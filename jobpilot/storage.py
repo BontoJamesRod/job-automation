@@ -7,7 +7,7 @@ import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from jobpilot.models import Job
+from jobpilot.models import Job, norm
 from jobpilot.util import from_iso, utcnow
 
 STATUSES = ("new", "saved", "applied", "interviewing", "offer", "rejected", "ignored")
@@ -213,6 +213,16 @@ class Store:
             failed = failed_sources or set()
             rows = [r for r in rows if r["last_seen"] >= since or r["source"] in failed]
         return rows[:limit] if limit else rows
+
+    def recent_applications(self, company: str, days: float = 30) -> int:
+        """How many jobs at this company you've applied to recently (for the per-company limit)."""
+        since = _iso(utcnow() - timedelta(days=days))
+        rows = self.db.execute(
+            "SELECT company FROM jobs WHERE status IN ('applied', 'interviewing', 'offer', 'rejected') "
+            "AND updated_at >= ?",
+            (since,),
+        ).fetchall()
+        return sum(1 for r in rows if norm(r["company"]) == norm(company))
 
     def counts(self) -> dict[str, int]:
         rows = self.db.execute("SELECT status, COUNT(*) AS n FROM jobs GROUP BY status").fetchall()
