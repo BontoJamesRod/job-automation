@@ -129,3 +129,21 @@ def test_cli_cover_letter_template(populated, tmp_path, capsys):
 
 def test_duration_parsing():
     assert cli._duration("6h") == 21600 and cli._duration("30m") == 1800 and cli._duration("90") == 90
+
+
+def test_auto_submit_refuses_example_profile(populated, tmp_path, capsys):
+    import shutil
+    from pathlib import Path
+
+    import yaml
+
+    shutil.copy(Path(__file__).parents[1] / "profile.example.yaml", tmp_path / "profile.example.yaml")
+    example = yaml.safe_load((tmp_path / "profile.example.yaml").read_text())
+    profile = tmp_path / "profile.yaml"
+    profile.write_text(yaml.safe_dump({**example, "first_name": "Jamie", "last_name": "Rivera"}))
+
+    code = cli.main(["-c", populated, "-p", str(profile), "apply", "--auto-submit"])
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "example email, phone, linkedin, github, school, summary" in err
+    assert cli.example_leftovers({**example, **{k: "mine" for k in cli.PERSONAL_KEYS}}, profile) == []

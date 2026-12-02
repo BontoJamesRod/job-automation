@@ -34,6 +34,19 @@ flowchart LR
 
 ## Run it on your computer (and apply)
 
+### Easiest: double-click
+
+1. On the GitHub page click **Code → Download ZIP** and unzip it (Windows: right-click → *Extract All*).
+2. Install Python from [python.org/downloads](https://www.python.org/downloads/). On Windows, tick **Add python.exe to PATH**.
+3. Double-click **`apply-windows.bat`** (Windows) or **`apply-mac.command`** (Mac).
+   - The first time, it installs everything, then opens `profile.yaml`. Fill in your real details and save.
+   - Put your resume in the same folder, named `resume.pdf`.
+4. Double-click it again. It finds jobs, then fills in and submits applications by itself. If a robot check (CAPTCHA) appears, it **beeps and waits** for you to solve it in the browser and press Enter. Jobs it can't finish are listed in `applications/needs-you-<date>.md`.
+
+If Windows says "Windows protected your PC", choose *More info → Run anyway*. If a Mac says the file is from an unidentified developer, right-click it and choose *Open*. It won't start while `profile.yaml` still has the example details.
+
+### From a terminal
+
 Requires Python 3.10+.
 
 ```bash

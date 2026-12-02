@@ -79,14 +79,22 @@ AUTO_PROFILE_EXTRAS = {
 }
 
 
-def _auto(tmp_path, monkeypatch, rows, store, profile_extra=None, **kw):
+def _auto(tmp_path, monkeypatch, rows, store, profile_extra=None, keys=None, **kw):
+    """Auto-submit session. `keys` answers prompts (only robot checks should ever prompt)."""
     from jobpilot.apply import run_session
 
     resume = tmp_path / "resume.pdf"
     resume.write_bytes(b"%PDF-1.4 test")
     monkeypatch.chdir(tmp_path)
     profile = {**PROFILE, "resume_path": str(resume), **(profile_extra or {})}
-    return run_session(
+    prompts = []
+
+    def answer(prompt):
+        prompts.append(prompt)
+        assert "Press Enter when done" in prompt, f"unexpected prompt: {prompt}"
+        return keys(prompt) if keys else "s"
+
+    counts = run_session(
         rows,
         profile,
         {"ai": {}},
@@ -94,11 +102,13 @@ def _auto(tmp_path, monkeypatch, rows, store, profile_extra=None, **kw):
         use_ai=False,
         headless=True,
         browser_dir=str(tmp_path / "browser"),
-        input_fn=lambda prompt: pytest.fail("auto-submit must not ask for input"),
+        input_fn=answer,
         auto_submit=True,
         pause_seconds=0,
         **kw,
     )
+    counts["prompts"] = len(prompts)
+    return counts
 
 
 def test_auto_submit_submits_complete_forms_and_lists_the_rest(tmp_path, monkeypatch):
@@ -115,10 +125,10 @@ def test_auto_submit_submits_complete_forms_and_lists_the_rest(tmp_path, monkeyp
     )
     counts = _auto(tmp_path, monkeypatch, rows, store, AUTO_PROFILE_EXTRAS, max_per_company=10)
 
-    assert counts == {"opened": 3, "applied": 2, "submitted": 2, "needs_you": 2}
+    assert counts == {"opened": 3, "applied": 2, "submitted": 2, "needs_you": 2, "prompts": 1}
     statuses = [store.get(r["id"])["status"] for r in rows]
     assert statuses == ["applied", "applied", "saved", "saved"]  # "saved" = left for you, never retried
-    assert "CAPTCHA" in store.get(rows[2]["id"])["notes"]
+    assert "robot check" in store.get(rows[2]["id"])["notes"]  # you pressed "s" to skip it
     assert "account" in store.get(rows[3]["id"])["notes"]
     assert len(list((tmp_path / "applications").glob("*/confirmation.png"))) == 2
     [needs] = (tmp_path / "applications").glob("needs-you-*.md")
@@ -166,3 +176,21 @@ def test_auto_submit_respects_per_company_and_total_limits(tmp_path, monkeypatch
     other = _jobs(store, "lever_like.html", "greenhouse_like.html", company="Globex")
     counts = _auto(tmp_path, monkeypatch, other, store, AUTO_PROFILE_EXTRAS, max_submit=1)
     assert counts["submitted"] == 1 and store.get(other[1]["id"])["status"] == "new"
+
+
+def test_auto_submit_waits_for_you_to_solve_a_robot_check(tmp_path, monkeypatch):
+    _require_chromium()
+    import time
+
+    from jobpilot.storage import Store
+
+    store = Store(tmp_path / "jobs.db")
+    rows = _jobs(store, "captcha_solvable.html")
+
+    def solve_then_enter(prompt):
+        time.sleep(2)  # the person ticks "I'm not a robot" in the browser
+        return ""
+
+    counts = _auto(tmp_path, monkeypatch, rows, store, keys=solve_then_enter)
+    assert counts["prompts"] == 1 and counts["submitted"] == 1
+    assert store.get(rows[0]["id"])["status"] == "applied"

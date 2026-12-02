@@ -651,12 +651,18 @@ CONFIRM_URL = re.compile(r"confirm|thank|success|submitted|application-complete"
 # A CAPTCHA the person has to solve: a visible challenge, or a visible "I'm not a robot" checkbox.
 # (Invisible reCAPTCHA/hCaptcha that passes on its own is fine.) It is never bypassed.
 CAPTCHA_JS = r"""
-() => [...document.querySelectorAll('iframe')].some((f) => {
-  const src = f.src || '', r = f.getBoundingClientRect(), s = getComputedStyle(f);
-  if (r.width < 10 || r.height < 10 || s.visibility === 'hidden' || s.display === 'none' || +s.opacity === 0) return false;
-  if (/recaptcha\/(api2|enterprise)\/bframe|hcaptcha\.com.*frame=challenge|challenges\.cloudflare\.com/.test(src)) return true;
-  return /recaptcha\/(api2|enterprise)\/anchor|hcaptcha\.com.*frame=checkbox/.test(src) && !/size=invisible/.test(src);
-})
+() => {
+  // Solved already? (the widget stays on screen, but its response token is filled in)
+  const token = document.querySelector(
+    'textarea[name="g-recaptcha-response"], textarea[name="h-captcha-response"], input[name="cf-turnstile-response"]');
+  if (token && token.value) return false;
+  return [...document.querySelectorAll('iframe')].some((f) => {
+    const src = f.src || '', r = f.getBoundingClientRect(), s = getComputedStyle(f);
+    if (r.width < 10 || r.height < 10 || s.visibility === 'hidden' || s.display === 'none' || +s.opacity === 0) return false;
+    if (/recaptcha\/(api2|enterprise)\/bframe|hcaptcha\.com.*frame=challenge|challenges\.cloudflare\.com/.test(src)) return true;
+    return /recaptcha\/(api2|enterprise)\/anchor|hcaptcha\.com.*frame=checkbox/.test(src) && !/size=invisible/.test(src);
+  });
+}
 """
 INVALID_JS = r"""
 () => [...document.querySelectorAll('input, select, textarea')].some((e) =>
@@ -700,23 +706,43 @@ def find_submit_button(page):
     return None
 
 
-def submit_application(page, timeout: float = 20.0) -> str:
-    """Click Submit and wait for proof. Returns submitted | captcha | errors | no_button | unconfirmed."""
-    if captcha_visible(page):
-        return "captcha"
-    button = find_submit_button(page)
-    if button is None:
-        return "no_button"
-    seen_before = {m.group(0).lower() for m in CONFIRM_RX.finditer(_page_text(page))}
-    url_before = page.url
-    button.click(timeout=5000)
-    for _ in range(int(timeout * 2)):
-        page.wait_for_timeout(500)
+def _confirm_hits(page) -> set[str]:
+    return {m.group(0).lower() for m in CONFIRM_RX.finditer(_page_text(page))}
+
+
+def submit_application(page, timeout: float = 20.0, on_captcha: Callable[[], bool] | None = None) -> str:
+    """Click Submit and wait for proof. Returns submitted | captcha | errors | no_button | unconfirmed.
+
+    When a robot check appears, `on_captcha()` is called so a person can solve it in the browser; it returns
+    True once they're done (then we continue) or False to give up on this job. It is never solved for you.
+    """
+    seen_before, url_before = _confirm_hits(page), page.url
+
+    def confirmed() -> bool:
         if page.url != url_before and CONFIRM_URL.search(urlsplit(page.url).path):
-            return "submitted"
-        hits = {m.group(0).lower() for m in CONFIRM_RX.finditer(_page_text(page))}
-        if hits - seen_before:
-            return "submitted"
+            return True
+        return bool(_confirm_hits(page) - seen_before)
+
+    clicks = 0
+    while True:
         if captcha_visible(page):
-            return "captcha"
-    return "errors" if _frames_eval(page, INVALID_JS) else "unconfirmed"
+            if not (on_captcha and on_captcha()):
+                return "captcha"
+            if confirmed():  # solving it sometimes completes the submission by itself
+                return "submitted"
+            continue
+        button = find_submit_button(page)
+        if button is None:
+            return "submitted" if clicks and confirmed() else "no_button"
+        if clicks >= 2:
+            return "unconfirmed"
+        button.click(timeout=5000)
+        clicks += 1
+        for _ in range(int(timeout * 2)):
+            page.wait_for_timeout(500)
+            if confirmed():
+                return "submitted"
+            if captcha_visible(page):
+                break  # back to the top: let the person solve it, then submit again
+        else:
+            return "errors" if _frames_eval(page, INVALID_JS) else "unconfirmed"

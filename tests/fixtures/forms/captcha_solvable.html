@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Apply - Firmware Intern</title></head>
+<body>
+<form onsubmit="window.submitted = true; document.body.innerHTML = '<h1>Thank you for applying!</h1>'; return false;">
+  <label for="first_name">First Name*</label><input id="first_name" name="first_name" required>
+  <label for="last_name">Last Name*</label><input id="last_name" name="last_name" required>
+  <label for="email">Email*</label><input id="email" name="email" type="email" required>
+  <!-- stands in for a visible "I'm not a robot" reCAPTCHA; the timer plays the person solving it -->
+  <iframe title="reCAPTCHA" src="data:text/html,recaptcha/api2/anchor" width="304" height="78"></iframe>
+  <textarea name="g-recaptcha-response" style="display:none"></textarea>
+  <button type="submit">Submit Application</button>
+</form>
+<script>setTimeout(() => { document.querySelector('[name="g-recaptcha-response"]').value = 'solved'; }, 1500);</script>
+</body></html>

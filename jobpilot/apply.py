@@ -29,7 +29,7 @@ ACCOUNT_SITES = re.compile(
     re.I,
 )
 OUTCOME_TEXT = {
-    "captcha": "CAPTCHA - only a person can do this",
+    "captcha": "robot check (CAPTCHA) - skipped",
     "errors": "the site rejected an answer - check the highlighted fields",
     "no_button": "couldn't find the Submit button (multi-step or unusual form)",
     "unconfirmed": "clicked Submit but saw no confirmation - check your email before re-applying",
@@ -131,6 +131,7 @@ def run_session(
     browser_dir: str = ".browser-data",
     input_fn=input,
     auto_submit: bool = False,
+    ask_on_captcha: bool = True,
     max_submit: int = 25,
     max_per_company: int = 3,
     pause_seconds: float = 5.0,
@@ -228,7 +229,21 @@ def run_session(
                     if problems:
                         leave_for_you(job, "fill in: " + "; ".join(p[:60] for p in problems[:3]))
                         continue
-                    outcome = submit_application(page)
+
+                    def solve_robot_check() -> bool:
+                        try:
+                            page.bring_to_front()
+                        except Exception:  # noqa: BLE001
+                            pass
+                        print("\a  🤖 Robot check on screen! Solve it in the browser window.")
+                        return (
+                            input_fn("     Press Enter when done (s = skip this job) > ").strip().lower()
+                            != "s"
+                        )
+
+                    outcome = submit_application(
+                        page, on_captcha=solve_robot_check if ask_on_captcha else None
+                    )
                     if outcome == "submitted":
                         counts["submitted"] += 1
                         counts["applied"] += 1

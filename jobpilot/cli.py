@@ -145,11 +145,35 @@ def _resolve_jobs(store: Store, refs: list[str]) -> list[dict]:
     return jobs
 
 
+PERSONAL_KEYS = ("first_name", "last_name", "email", "phone", "linkedin", "github", "school", "summary")
+
+
+def example_leftovers(profile: dict, profile_path: str | Path) -> list[str]:
+    """Fields in profile.yaml still holding the values from profile.example.yaml."""
+    import yaml
+
+    example = Path(profile_path).resolve().parent / "profile.example.yaml"
+    if not example.is_file():
+        return []
+    ex = yaml.safe_load(example.read_text(encoding="utf-8")) or {}
+    return [k for k in PERSONAL_KEYS if ex.get(k) and str(profile.get(k) or "").strip() == str(ex[k]).strip()]
+
+
 def cmd_apply(args) -> int:
     from jobpilot.apply import run_session
 
     config = load_config(args.config)
     profile = load_profile(args.profile)
+    leftovers = example_leftovers(profile, args.profile)
+    if leftovers:
+        message = f"profile.yaml still has the example {', '.join(leftovers)} - replace them with your own."
+        if args.auto_submit:
+            print(
+                f"error: {message}\nAuto-submit won't send applications with someone else's details.",
+                file=sys.stderr,
+            )
+            return 2
+        print(f"warning: {message}")
     with _store(args, config) as store:
         if args.refs:
             jobs = _resolve_jobs(store, args.refs)
@@ -166,8 +190,8 @@ def cmd_apply(args) -> int:
         if args.auto_submit:
             print(
                 f"AUTO-SUBMIT is on: up to {args.max_submit} complete applications will be submitted without asking\n"
-                f"(max {args.per_company} per company per month). Jobs that need you are listed at the end.\n"
-                "Press Ctrl+C at any time to stop."
+                f"(max {args.per_company} per company per month). If a robot check appears it beeps and waits\n"
+                "for you to solve it. Jobs it can't finish are listed at the end. Ctrl+C stops it."
             )
         else:
             print(f"Opening {len(jobs)} application(s). You review and submit each one.")
@@ -179,6 +203,7 @@ def cmd_apply(args) -> int:
             use_ai=not args.no_ai,
             headless=args.headless,
             auto_submit=args.auto_submit,
+            ask_on_captcha=not args.headless,
             max_submit=args.max_submit,
             max_per_company=args.per_company,
         )
