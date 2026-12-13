@@ -5,6 +5,7 @@ A channel is enabled simply by setting its environment variables (GitHub secrets
   SLACK_WEBHOOK_URL
   TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID
   EMAIL_ADDRESS + EMAIL_APP_PASSWORD     (Gmail, Outlook, Yahoo, iCloud: the server is worked out)
+  nothing at all on GitHub Actions: the digest is posted as an issue that @mentions you (GitHub emails it)
   or SMTP_HOST + SMTP_USERNAME + SMTP_PASSWORD (+ optional SMTP_PORT, EMAIL_TO, EMAIL_FROM)
 """
 
@@ -101,6 +102,14 @@ def configured_channels() -> list[str]:
         channels.append("telegram")
     if email_settings():
         channels.append("email")
+    # GitHub alerts need no setup at all: on by default when running in GitHub Actions with nothing else
+    # configured; NOTIFY_GITHUB=true keeps them on alongside other channels, =false turns them off.
+    github_ready = (
+        env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_TOKEN") and env.get("GITHUB_REPOSITORY")
+    )
+    choice = (env.get("NOTIFY_GITHUB") or "").strip().lower()
+    if github_ready and (choice == "true" or (choice != "false" and not channels)):
+        channels.append("github")
     return channels
 
 
@@ -203,7 +212,57 @@ def send_email(jobs, total_new, dashboard, http: Http | None = None) -> None:
         server.send_message(msg)
 
 
-SENDERS = {"discord": send_discord, "slack": send_slack, "telegram": send_telegram, "email": send_email}
+DIGEST_PREFIX = "🎯 "
+
+
+def send_github(jobs, total_new, dashboard, http: Http) -> None:
+    """Post the digest as an issue in your repo that @mentions you, so GitHub emails it to you.
+
+    The previous digest issue is closed so only the latest stays open.
+    """
+    env = os.environ
+    api = f"https://api.github.com/repos/{env['GITHUB_REPOSITORY']}/issues"
+    headers = {"Authorization": f"Bearer {env['GITHUB_TOKEN']}", "Accept": "application/vnd.github+json"}
+    owner = env.get("GITHUB_REPOSITORY_OWNER") or env["GITHUB_REPOSITORY"].split("/")[0]
+
+    def cell(text: str) -> str:
+        return (text or "").replace("|", "/").replace("\n", " ")
+
+    rows = ["| Score | Job | Company | Location | Posted |", "|---|---|---|---|---|"]
+    for j in jobs:
+        title = cell(j["title"]).replace("[", "(").replace("]", ")")
+        rows.append(
+            f"| {j['score']:g} | [{title}]({j['url']}) | {cell(j.get('company', ''))} | "
+            f"{cell(j.get('location') or '')} | {_age(j.get('posted_at')) or '-'} |"
+        )
+    more = f"\n\n…and {total_new - len(jobs)} more" + (
+        f" on the [dashboard]({dashboard})." if dashboard else "."
+    )
+    body = (
+        f"@{owner} here are your newest job matches, best first.\n\n"
+        + "\n".join(rows)
+        + (more if total_new > len(jobs) else (f"\n\n[All matches]({dashboard})" if dashboard else ""))
+        + "\n\n<sub>Posted automatically by Job Autopilot. The previous list is closed when a new one arrives.</sub>"
+    )
+    old_issues = http.get_json(api, params={"state": "open", "per_page": 100}, headers=headers) or []
+    http.post(
+        api,
+        json={"title": DIGEST_PREFIX + _header(total_new, len(jobs)).removeprefix("🎯 "), "body": body},
+        headers=headers,
+    )
+    for issue in old_issues:
+        bot = (issue.get("user") or {}).get("login", "") == "github-actions[bot]"
+        if bot and issue.get("title", "").startswith(DIGEST_PREFIX) and "pull_request" not in issue:
+            http.patch(issue["url"], json={"state": "closed"}, headers=headers)
+
+
+SENDERS = {
+    "discord": send_discord,
+    "slack": send_slack,
+    "telegram": send_telegram,
+    "email": send_email,
+    "github": send_github,
+}
 
 
 def notify(jobs: list[dict], total_new: int, http: Http, dashboard: str = "") -> dict[str, str]:

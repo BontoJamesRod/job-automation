@@ -25,7 +25,7 @@ flowchart LR
 
 1. **Create a repository** with these files (or fork it), and push.
 2. **Edit [`config.yaml`](config.yaml)**: what you're looking for (title keywords, locations, skills, companies). The defaults cast a **wide net**: every internship, co-op and new-grad role in the US or remote, in any field, with computer engineering roles (embedded, firmware, chips, software, robotics) ranked first.
-3. **Get the digest by email.** Create an app password for your email account ([Gmail: myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords); needs 2-Step Verification). Then go to *Settings → Secrets and variables → Actions → New repository secret* and add `EMAIL_ADDRESS` (your address) and `EMAIL_APP_PASSWORD` (the app password). Discord, Slack and Telegram work too; see [Notifications](#notifications).
+3. **Alerts work with no setup.** Each batch of new jobs is posted as an issue in your repo that @mentions you, and GitHub emails that to the address on your GitHub account (check it at [github.com/settings/emails](https://github.com/settings/emails); mentions must be on under [notification settings](https://github.com/settings/notifications)). Prefer a normal email from a Gmail account? Add the secrets `EMAIL_ADDRESS` and `EMAIL_APP_PASSWORD` (a Gmail [app password](https://myaccount.google.com/apppasswords), not your normal password), plus `EMAIL_TO` to deliver somewhere else. Discord, Slack and Telegram work too; see [Notifications](#notifications).
 4. **Run it.** Open the *Actions* tab, enable workflows if asked, then *Job hunt → Run workflow*. After that it runs every 6 hours by itself.
 5. **(Optional) Publish the dashboard.** *Settings → Pages → Source: GitHub Actions*, then add the repository **variable** (not a secret) `DEPLOY_PAGES` = `true`. Your dashboard will be at `https://<you>.github.io/<repo>/` and linked from every digest.
    Without Pages, download the `job-dashboard` artifact from any run and open `index.html`.
@@ -186,6 +186,7 @@ Set any of these as GitHub **secrets** (or environment variables when running lo
 
 | Channel | Variables |
 |---|---|
+| GitHub (default) | nothing: on GitHub Actions, if no other channel is set up, the digest is posted as an issue that @mentions you and GitHub emails it to you. Repository variable `NOTIFY_GITHUB=true` keeps it on alongside other channels; `false` turns it off |
 | Discord | `DISCORD_WEBHOOK_URL` |
 | Slack | `SLACK_WEBHOOK_URL` ([incoming webhook](https://api.slack.com/messaging/webhooks)) |
 | Telegram | `TELEGRAM_BOT_TOKEN` (from @BotFather) + `TELEGRAM_CHAT_ID` |

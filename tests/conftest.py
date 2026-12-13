@@ -295,6 +295,7 @@ class FakeHttp:
         self.routes = dict(ROUTES if routes is None else routes)
         self.gets: list[tuple[str, dict]] = []
         self.posts: list[tuple[str, dict]] = []
+        self.patches: list[tuple[str, dict]] = []
 
     def _lookup(self, url):
         for key, payload in self.routes.items():
@@ -312,6 +313,10 @@ class FakeHttp:
 
     def post(self, url, **kwargs):
         self.posts.append((url, kwargs))
+        return FakeResponse(200)
+
+    def patch(self, url, **kwargs):
+        self.patches.append((url, kwargs))
         return FakeResponse(200)
 
 
@@ -336,6 +341,11 @@ def no_channels(monkeypatch):
         "DASHBOARD_URL",
         "ADZUNA_APP_ID",
         "ADZUNA_APP_KEY",
+        "GITHUB_ACTIONS",
+        "GITHUB_TOKEN",
+        "GITHUB_REPOSITORY",
+        "GITHUB_REPOSITORY_OWNER",
+        "NOTIFY_GITHUB",
     ):
         monkeypatch.delenv(var, raising=False)
 

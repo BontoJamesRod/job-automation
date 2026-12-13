@@ -53,3 +53,8 @@ class Http:
         response = self.session.post(url, timeout=kwargs.pop("timeout", self.timeout), **kwargs)
         response.raise_for_status()
         return response
+
+    def patch(self, url: str, **kwargs) -> requests.Response:
+        response = self.session.patch(url, timeout=kwargs.pop("timeout", self.timeout), **kwargs)
+        response.raise_for_status()
+        return response

@@ -257,3 +257,55 @@ def test_email_wrong_password_gets_a_hint(no_channels, monkeypatch, fake_smtp):
     monkeypatch.setenv("EMAIL_APP_PASSWORD", "wrong")
     result = notify_mod.notify(JOBS, 1, FakeHttp())
     assert "use an app password" in result["email"]
+
+
+@pytest.fixture
+def in_github_actions(monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_TOKEN", "ghs_test")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "someone/jobsitory")
+    monkeypatch.setenv("GITHUB_REPOSITORY_OWNER", "someone")
+
+
+def test_github_alerts_need_no_setup(config, store, no_channels, in_github_actions):
+    previous = [
+        {
+            "url": "https://api.github.com/repos/someone/jobsitory/issues/7",
+            "title": "🎯 3 new job matches",
+            "user": {"login": "github-actions[bot]"},
+        },
+        {
+            "url": "https://api.github.com/repos/someone/jobsitory/issues/8",
+            "title": "🎯 a human's issue",
+            "user": {"login": "someone"},
+        },
+    ]
+    http = FakeHttp({**FakeHttp().routes, "api.github.com/repos/someone/jobsitory/issues": previous})
+    config["notify"]["max_jobs"] = 3
+    result = run(config, store, http)
+
+    assert result.channels == {"github": "ok"}
+    [(url, kwargs)] = [p for p in http.posts if "api.github.com" in p[0]]
+    assert url == "https://api.github.com/repos/someone/jobsitory/issues"
+    assert kwargs["headers"]["Authorization"] == "Bearer ghs_test"
+    body = kwargs["json"]["body"]
+    assert body.startswith("@someone ") and body.count("](https://") == 3
+    assert f"…and {result.new - 3} more" in body
+    assert kwargs["json"]["title"] == f"🎯 {result.new} new job matches (top 3 shown)"
+    # only the bot's previous digest is closed, never a person's issue
+    assert [u for u, _ in http.patches] == ["https://api.github.com/repos/someone/jobsitory/issues/7"]
+    assert all(r["notified"] for r in store.query())
+
+
+def test_github_alerts_step_aside_for_other_channels(no_channels, in_github_actions, monkeypatch):
+    assert notify_mod.configured_channels() == ["github"]
+    monkeypatch.setenv("EMAIL_ADDRESS", "me@gmail.com")
+    assert notify_mod.configured_channels() == ["email"]
+    monkeypatch.setenv("NOTIFY_GITHUB", "true")
+    assert notify_mod.configured_channels() == ["email", "github"]
+    monkeypatch.setenv("NOTIFY_GITHUB", "false")
+    monkeypatch.delenv("EMAIL_ADDRESS")
+    assert notify_mod.configured_channels() == []
+    monkeypatch.delenv("NOTIFY_GITHUB")
+    monkeypatch.delenv("GITHUB_TOKEN")  # e.g. running locally: no GitHub alerts
+    assert notify_mod.configured_channels() == []
